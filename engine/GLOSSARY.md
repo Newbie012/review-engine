@@ -56,8 +56,8 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | Word         | Meaning                                                                                                            | Don't say        |
 | ------------ | ------------------------------------------------------------------------------------------------------------------ | ---------------- |
 | **Event**    | What GitHub tells the server: someone added a label, pushed, commented or merged. Some events are a trigger.       |                  |
-| **Webhook** | GitHub calls the server for each event. | hook |
-| **Polling** | The server asks GitHub for new events every 10 seconds. | reading, asking |
+| **Webhook**  | GitHub calls the server for each event.                                                                            | hook             |
+| **Polling**  | The server asks GitHub for new events every 10 seconds.                                                            | reading, asking  |
 | **Trigger**  | Why a run starts: `review`, `reply`, `again` (the button) or `learn` (a merge).                                    | event, reason    |
 | **Starter**  | The person whose label, push, comment, click or merge started a run. The reviewer itself, when it added the label. |                  |
 | **Run**      | One run of the workflow.                                                                                           | job, execution   |
