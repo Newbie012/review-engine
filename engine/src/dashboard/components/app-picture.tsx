@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { useApp } from "@/lib/dashboard";
 
 type AppPictureProps = { name: "5" | "reading"; className: string };
@@ -6,7 +7,7 @@ export function AppPicture({ name, className }: AppPictureProps) {
   const { logo, look, pictures } = useApp();
 
   if (logo !== undefined) {
-    return <img src={logo} alt="" className={className} />;
+    return <img src={logo} alt="" className={cn("object-contain", className)} />;
   }
 
   if (look !== "rings") {

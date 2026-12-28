@@ -180,7 +180,7 @@ describe("addresses", () => {
     { logo: "data:image/svg+xml,%3Csvg/%3E", source: "data:" },
   ])("should let the browser load a logo from $source", async ({ logo, source }, { driver }) => {
     // ARRANGE
-    driver.setLogo(logo);
+    driver.setLogo({ logo });
 
     // ACT
     const response = await driver.sendRequest({ path: "/" });
