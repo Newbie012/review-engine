@@ -1,7 +1,0 @@
-{
-  "extends": "./engine/tsconfig.json",
-  "compilerOptions": {
-    "typeRoots": ["./engine/node_modules/@types"]
-  },
-  "include": ["cloudflare.ts"]
-}
