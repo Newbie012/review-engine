@@ -30,3 +30,7 @@ Do you disagree, or have a question? Reply to the finding, or tag the app.
 ## This repository
 
 `engine/` is the reviewer itself. The files around it are the start of a home: the repository where an organization keeps its settings, its memory and its metrics, and where the reviews run. `app.json` has an app that doesn't exist. Keep a home private when it reviews a private repository.
+
+## License
+
+[MIT](LICENSE)
