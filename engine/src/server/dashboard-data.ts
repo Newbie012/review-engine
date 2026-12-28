@@ -38,7 +38,6 @@ export type DashboardData = HomeData & {
   isOptedIn: boolean;
   roles: Record<string, Role>;
   repositories: string[];
-  prepared: string[];
   openPulls: OpenPull[];
   activeRuns: ActiveRun[];
 };

@@ -48,12 +48,11 @@ describe("what an approved person can see", () => {
       await signInWithAccess({ driver, access });
 
       // ACT
-      const { runs, settings, memories, prepared } = await driver.readDashboard();
+      const { runs, settings, memories } = await driver.readDashboard();
 
       // ASSERT
       expect(runs).toMatchObject([{ usage: isManager ? { cost: 1.5 } : null }]);
       expect(settings.repositories).toEqual(isManager ? { [shop]: { maxReviews: 3 } } : {});
-      expect(prepared).toEqual(isManager ? [shop] : []);
 
       expect(Object.keys(memories).toSorted()).toEqual(
         isManager ? [shop, "contributors/dana"] : ["contributors/dana"],
@@ -98,7 +97,6 @@ describe("what an approved person can see", () => {
       openPulls: [],
       activeRuns: [],
       runs: [],
-      prepared: [],
       settings: { repositories: {} },
     });
   });
@@ -494,7 +492,6 @@ function createBothRepositories(driver: TestDriver) {
     driver.createRun({ pull: { repository, number: 7 } });
     driver.createMetrics({ repository });
     driver.createMemory({ about: repository });
-    driver.createPreparation({ repository });
     driver.setSettings({ repository, changes: { maxReviews: 3 + index } });
   }
 

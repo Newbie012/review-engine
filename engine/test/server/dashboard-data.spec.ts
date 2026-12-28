@@ -33,7 +33,6 @@ describe("dashboard data", () => {
     // ARRANGE
     const { run: _, ...metrics } = driver.createMetrics({ run: "31-2" });
     driver.createMemory({ about: "acme/shop", text: "- Shoes come in pairs.\n" });
-    driver.createPreparation({ repository: "acme/shop" });
 
     // ACT
     const data = await driver.readDashboard();
@@ -43,7 +42,6 @@ describe("dashboard data", () => {
       repositories: ["acme/shop", "acme/api"],
       runs: [{ ...metrics, address: `https://github.com/${app.home}/actions/runs/31/attempts/2` }],
       memories: { "acme/shop": { text: "- Shoes come in pairs.\n" } },
-      prepared: ["acme/shop"],
       settings: { defaults: driver.defaultSettings, repositories: {} },
     });
   });

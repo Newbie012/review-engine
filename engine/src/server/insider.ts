@@ -9,7 +9,6 @@ import type { DashboardData, OpenPull } from "./dashboard-data.ts";
 import { filterData } from "./filter-data.ts";
 import { findRole } from "./find-role.ts";
 import { HomeRepository } from "./home-repository.ts";
-import { isPrepared } from "./is-prepared.ts";
 
 type Visit = { app: App; appInfo: AppInfo; person: Person };
 
@@ -74,15 +73,10 @@ export class Insider {
     const roles = await this.findRoles(installed);
     const repositories = [...installed].filter(([repository]) => roles.has(repository));
 
-    const managed = repositories.filter(([repository]) => {
-      return can(roles.get(repository) ?? null, "change the repository's settings");
-    });
-
-    const [data, activeRuns, openPulls, prepared] = await Promise.all([
+    const [data, activeRuns, openPulls] = await Promise.all([
       this.home.readAll(),
       this.home.findActiveRuns(),
       findOpenPulls(repositories),
-      findPrepared(managed),
     ]);
 
     return {
@@ -94,7 +88,6 @@ export class Insider {
       roles: Object.fromEntries(roles),
       repositories: [...roles.keys()],
       openPulls,
-      prepared,
       ...filterData({ data, activeRuns, login: this.person.login, isAdmin: this.isAdmin, roles }),
     };
   }
@@ -138,17 +131,6 @@ function requireRole(role: Role | null, action: Action) {
   if (!can(role, action)) {
     throw new HTTPException(403, { message: `Your role doesn't let you ${action}.` });
   }
-}
-
-async function findPrepared(repositories: [string, Octokit][]): Promise<string[]> {
-  const prepared = await Promise.all(
-    repositories.map(async ([repository, github]) => {
-      const hasSteps = await isPrepared(github, repository);
-      return hasSteps ? [repository] : [];
-    }),
-  );
-
-  return prepared.flat();
 }
 
 async function findOpenPulls(repositories: [string, Octokit][]): Promise<OpenPull[]> {

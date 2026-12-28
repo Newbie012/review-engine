@@ -5,7 +5,7 @@ import { PageHead } from "@/components/page-head";
 import { PeopleRoles } from "@/components/people-roles";
 import { SettingsForm } from "@/components/settings-form";
 import { saveDefaults, saveRepositorySettings } from "@/lib/api";
-import { useDashboard } from "@/lib/dashboard";
+import { useDashboard, usePreparationQuery } from "@/lib/dashboard";
 import { useCan } from "@/lib/roles";
 import { useRepository } from "@/lib/search";
 
@@ -60,7 +60,7 @@ function SharedSettings() {
 type RepositorySettingsProps = { repository: string };
 
 function RepositorySettings({ repository }: RepositorySettingsProps) {
-  const { settings, prepared } = useDashboard();
+  const { settings } = useDashboard();
   const can = useCan();
   const saved = settings.repositories[repository] ?? {};
 
@@ -81,24 +81,36 @@ function RepositorySettings({ repository }: RepositorySettingsProps) {
         isLocked={false}
         onSave={(changes) => saveRepositorySettings(repository, changes)}
       />
-      <Section
-        title="Test setup"
-        text={
-          prepared.includes(repository) ? (
-            <>
-              <GitHubLink path={`${repository}/blob/HEAD/${PREPARATION}`}>These steps</GitHubLink>{" "}
-              run before each review, so the tests are ready.
-            </>
-          ) : (
-            <>
-              Every review has to find out how to run the tests. Put the steps in{" "}
-              <code>{PREPARATION}</code> in the repository to make reviews faster.
-            </>
-          )
-        }
-      />
+      <TestSetup repository={repository} />
       {can("approve people") && <PeopleRoles repository={repository} />}
     </>
+  );
+}
+
+function TestSetup({ repository }: RepositorySettingsProps) {
+  const { data } = usePreparationQuery(repository);
+
+  if (data === undefined) {
+    return null;
+  }
+
+  return (
+    <Section
+      title="Test setup"
+      text={
+        data.isPrepared ? (
+          <>
+            <GitHubLink path={`${repository}/blob/HEAD/${PREPARATION}`}>These steps</GitHubLink> run
+            before each review, so the tests are ready.
+          </>
+        ) : (
+          <>
+            Every review has to find out how to run the tests. Put the steps in{" "}
+            <code>{PREPARATION}</code> in the repository to make reviews faster.
+          </>
+        )
+      }
+    />
   );
 }
 

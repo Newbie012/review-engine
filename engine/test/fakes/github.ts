@@ -95,6 +95,7 @@ export class GitHubState {
   personOnGitHub: PersonTestModel | undefined;
   isStuck = false;
   readonly suspendedAccounts: string[] = [];
+  readonly closedFiles: string[] = [];
   engineAddress: string | null = null;
   stuckRequests = 0;
   private lastId = 100;
@@ -246,6 +247,10 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
 
   github.get(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
     const path = c.req.param("path");
+
+    if (state.closedFiles.includes(toName(c))) {
+      return c.json({ message: "Resource not accessible by integration" }, 403);
+    }
 
     if (toName(c) !== app.home) {
       const text = state.repositories.find(({ name }) => name === toName(c))?.files[path];

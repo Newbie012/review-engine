@@ -57,15 +57,13 @@ describe("repositories of another account", () => {
     driver.createRepository({ name: "stranger/tools" });
     driver.createPull({ repository, number: 4 });
     driver.createPull({ number: 7 });
-    driver.createPreparation({ repository });
     await driver.signIn({ person: driver.admin });
 
     // ACT
-    const { repositories, openPulls, prepared } = await driver.readDashboard();
+    const { repositories, openPulls } = await driver.readDashboard();
 
     // ASSERT
     expect(repositories).toEqual(["acme/shop", "acme/api", repository]);
-    expect(prepared).toEqual([repository]);
 
     expect(openPulls).toMatchObject([
       { repository: "acme/shop", number: 7 },
