@@ -14,7 +14,7 @@ const { files, commands }: Draft = JSON.parse(readRequiredEnv("DRAFT"));
 await waitForPreparation();
 
 for (const file of files) {
-  const target = path.join("pr", file.path);
+  const target = path.join("pr", file.path.replace(/^pr\//, ""));
   mkdirSync(path.dirname(target), { recursive: true });
   writeFileSync(target, file.text);
 }

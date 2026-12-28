@@ -262,7 +262,7 @@ describe("end of a review", () => {
 
       It isn't set.
 
-      <sub>Not reproduced</sub>"
+      <sub>Not tested</sub>"
     `);
   });
 

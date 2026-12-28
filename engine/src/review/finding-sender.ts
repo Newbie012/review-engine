@@ -100,7 +100,7 @@ function formatEvidence({ severity, proof, rule }: Finding): string {
     return `<sub>Asked for in \`${rule}\`</sub>`;
   }
 
-  return severity === "nitpick" ? "" : "<sub>Not reproduced</sub>";
+  return severity === "nitpick" ? "" : "<sub>Not tested</sub>";
 }
 
 function listDiffLines({ patch = "" }: ChangedFile): Set<number> {
