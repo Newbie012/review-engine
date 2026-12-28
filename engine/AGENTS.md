@@ -2,7 +2,7 @@
 
 The paths and commands here start in the main folder, one above this one. Links start in this folder.
 
-A GitHub App that reviews PRs with Claude. [The guide](docs/guide.md) says what it does for people, and [How it works](docs/how-it-works.md) what happens after a push.
+A GitHub App that reviews PRs. [The guide](docs/guide.md) says what it does for people, and [How it works](docs/how-it-works.md) what happens after a push.
 
 ## Commands
 
