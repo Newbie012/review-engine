@@ -40,7 +40,7 @@ Ask before you run `pnpm run deploy` or `pnpm run setup`. The first changes the 
 
 ## What breaks easily
 
-Before a change, or a review of one, also read its part of [Easy to get wrong](.agents/docs/easy-to-get-wrong.md).
+Before a change, or a review of one, also read "Decided" and its part in [Easy to get wrong](.agents/docs/easy-to-get-wrong.md).
 
 - **Nothing in `engine/` names this organization**, its people, its repositories or its addresses. It reads all of that from the folder it runs in, such as `app.json`.
 - **A merge changes the reviews at once, and the server only after a deploy.** Workflows and `engine/src/review/` run from `main`. So the old server has to work with the new workflow: merge a new workflow input before you deploy the server that sends it, and don't make it required.

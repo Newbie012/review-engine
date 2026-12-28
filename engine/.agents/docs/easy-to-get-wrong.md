@@ -1,6 +1,6 @@
 # Easy to get wrong
 
-What earlier PRs taught about this code. Before a change, or a review of one, read the part about it. The paths here start in `engine/src/`, except `docs/`, `test/`, `.agents/`, `actions/`, `AGENTS.md` and `GLOSSARY.md`, which are in `engine/`. `prepare/` is in the home, and `context/` exists only in a run.
+What earlier PRs taught about this code. Before a change, or a review of one, read "Decided" and the part about it. The paths here start in `engine/src/`, except `docs/`, `test/`, `.agents/`, `actions/`, `AGENTS.md` and `GLOSSARY.md`, which are in `engine/`. `prepare/` is in the home, and `context/` exists only in a run.
 
 ## Decided
 
@@ -43,7 +43,7 @@ These look like mistakes, but are on purpose:
 - When a job or Claude gets more or less access, check every sentence about it, for forks too, and in unchanged files, such as the `description` in `actions/*/action.yml`.
 - An approval belongs to a GitHub account, so its `id` decides and the saved `login` can be old. Try a renamed person.
 - Without approval, an old session gets a 401 under `/api`, but a 302 to the sign-in from the button (`/again`). Try both with a stranger, a lost approval and a viewer.
-- What the server sends to someone who isn't an admin must not name a repository they can't open, also not in free text, such as a contributor's memory. See `server/filter-memories.ts`.
+- What the server sends to someone who isn't an admin must not name a repository they can't open, also not in free text, such as a contributor's memory. The memory of a repository that they can edit is the exception. See `server/filter-memories.ts`.
 
 ## The server
 
