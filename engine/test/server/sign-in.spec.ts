@@ -175,6 +175,21 @@ describe("addresses", () => {
     expect(policy).toContain("img-src 'self';");
   });
 
+  it.for([
+    { logo: "https://logos.acme.test/owl.svg", source: "https://logos.acme.test" },
+    { logo: "data:image/svg+xml,%3Csvg/%3E", source: "data:" },
+  ])("should let the browser load a logo from $source", async ({ logo, source }, { driver }) => {
+    // ARRANGE
+    driver.setLogo(logo);
+
+    // ACT
+    const response = await driver.sendRequest({ path: "/" });
+    const policy = response.headers.get("content-security-policy");
+
+    // ASSERT
+    expect(policy).toContain(`img-src 'self' https://pictures.acme.test ${source};`);
+  });
+
   it("should let the browser say that a form comes from this site", async ({ driver }) => {
     // ACT
     const response = await driver.sendRequest({ path: "/" });

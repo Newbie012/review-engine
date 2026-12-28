@@ -90,12 +90,14 @@ export class Browser {
   }
 
   listIcons(): string[] {
-    const icons = document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]');
-    return [...icons].map(({ href }) => new URL(href).pathname);
+    const icons = document.querySelectorAll('link[rel="icon"]');
+    return [...icons].map((icon) => icon.getAttribute("href") ?? "");
   }
 
   listPictures(): string[] {
-    return [...document.querySelectorAll("img")].map(({ src }) => new URL(src).pathname);
+    return [...document.querySelectorAll("img")].map(
+      (picture) => picture.getAttribute("src") ?? "",
+    );
   }
 
   listItems(): string[] {

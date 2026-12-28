@@ -3,7 +3,11 @@ import { useApp } from "@/lib/dashboard";
 type AppPictureProps = { name: "5" | "reading"; className: string };
 
 export function AppPicture({ name, className }: AppPictureProps) {
-  const { look, pictures } = useApp();
+  const { logo, look, pictures } = useApp();
+
+  if (logo !== undefined) {
+    return <img src={logo} alt="" className={className} />;
+  }
 
   if (look !== "rings") {
     return <img src={`${pictures}/${name}.png`} alt="" className={className} />;

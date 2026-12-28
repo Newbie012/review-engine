@@ -23,6 +23,19 @@ describe("sign-in page", () => {
     expect(driver.listPageIcons()).toEqual(["/rings/logo-light.svg", "/rings/logo-dark.svg"]);
   });
 
+  it("should show the organization's own logo instead of the rings", async ({ driver }) => {
+    // ARRANGE
+    const logo = "data:image/svg+xml,%3Csvg/%3E";
+    driver.setLogo(logo);
+
+    // ACT
+    await driver.openPage({ path: "/" });
+
+    // ASSERT
+    expect(driver.listPagePictures()).toEqual([logo]);
+    expect(driver.listPageIcons()).toEqual([logo]);
+  });
+
   it("should tell someone who was signed out while the page was open", async ({ driver }) => {
     // ARRANGE
     const person = driver.createPerson({ login: "dana" });
