@@ -95,6 +95,7 @@ export class GitHubState {
   personOnGitHub: PersonTestModel | undefined;
   isStuck = false;
   readonly suspendedAccounts: string[] = [];
+  engineAddress: string | null = null;
   stuckRequests = 0;
   private lastId = 100;
 

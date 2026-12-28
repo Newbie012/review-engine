@@ -20,6 +20,36 @@ on:
         default: ""
       earlier-tries:
         default: "0"
+  workflow_call:
+    inputs:
+      owner:
+        type: string
+        required: true
+      repository:
+        type: string
+        required: true
+      number:
+        type: string
+        required: true
+      trigger:
+        type: string
+        required: true
+      commented-at:
+        type: string
+        default: ""
+      started-by:
+        type: string
+        default: ""
+      earlier-tries:
+        type: string
+        default: "0"
+    secrets:
+      APP_PRIVATE_KEY:
+        required: true
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+      ANTHROPIC_API_KEY:
+        required: false
 
 permissions:
   contents: read
@@ -47,6 +77,31 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - &get-engine
+        name: Get the engine from the repository of this workflow, when that isn't the home
+        if: job.workflow_repository != github.repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /engine/actions/
+            /engine/src/review/
+            /engine/src/settings/
+      - &place-engine
+        name: Put it where the home would have it
+        if: job.workflow_repository != github.repository
+        run: |
+          echo "ENGINE=$(git -C .engine rev-parse HEAD:engine)" >> "$GITHUB_ENV"
+          echo "ENGINE_ADDRESS=https://github.com/$SOURCE/engine" >> "$GITHUB_ENV"
+          rm -rf engine
+          mv .engine/engine engine
+          rm -rf .engine
+        env:
+          SOURCE: ${{ job.workflow_repository }}/raw/${{ job.workflow_sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -96,6 +151,8 @@ jobs:
             /memory/organization.md
             /prepare/${{ env.REPOSITORY }}/
             /settings.json
+      - *get-engine
+      - *place-engine
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -232,6 +289,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - *get-engine
+      - *place-engine
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -266,7 +325,7 @@ jobs:
       - name: Find the version of the engine
         id: engine
         if: ${{ !cancelled() }}
-        run: echo "hash=$(git rev-parse HEAD:engine)" >> "$GITHUB_OUTPUT"
+        run: echo "hash=${ENGINE:-$(git rev-parse HEAD:engine)}" >> "$GITHUB_OUTPUT"
       - if: ${{ !cancelled() }}
         run: node engine/src/review/save-metrics.ts
         env:

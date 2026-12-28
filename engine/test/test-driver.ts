@@ -687,6 +687,10 @@ export class TestDriver {
     this.updateAppInfo({ look: "rings", pictures: undefined });
   }
 
+  setEngineAddress(address: string) {
+    this.state.engineAddress = address;
+  }
+
   readRing(name: string): string[] {
     return readRing(name);
   }

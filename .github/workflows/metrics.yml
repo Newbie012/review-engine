@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
@@ -13,6 +14,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get the engine from the repository of this workflow, when that isn't the home
+        if: job.workflow_repository != github.repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .engine
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /engine/src/
+      - name: Put it where the home would have it
+        if: job.workflow_repository != github.repository
+        run: |
+          echo "ENGINE=$(git -C .engine rev-parse HEAD:engine)" >> "$GITHUB_ENV"
+          echo "ENGINE_ADDRESS=https://github.com/$SOURCE/engine" >> "$GITHUB_ENV"
+          rm -rf engine
+          mv .engine/engine engine
+          rm -rf .engine
+        env:
+          SOURCE: ${{ job.workflow_repository }}/raw/${{ job.workflow_sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -24,5 +46,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update the metrics"
-          git pull --rebase
+          git pull --rebase --autostash
           git push

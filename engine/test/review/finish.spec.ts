@@ -208,6 +208,22 @@ describe("end of a review", () => {
     expect(markdown).toContain(`src="${rings}/again-light.svg"`);
   });
 
+  it("should load the rings from the engine when its home has no copy", async ({ driver }) => {
+    // ARRANGE
+    driver.removePicturesAddress();
+    driver.setEngineAddress("https://github.com/octocat/engine/raw/c0ffee/engine");
+    const pull = driver.createPull({ labeledBy: driver.admin });
+
+    // ACT
+    await driver.runWorkflow({ trigger: "review", pull });
+    const markdown = driver.findMainComment({ pull })?.markdown;
+
+    // ASSERT
+    const rings = "https://github.com/octocat/engine/raw/c0ffee/engine/src/dashboard/public/rings";
+    expect(markdown).toContain(`src="${rings}/5-light.svg"`);
+    expect(markdown).not.toContain(`${app.home}/raw/`);
+  });
+
   it("should use rings and words instead of other pictures", async ({ driver }) => {
     // ARRANGE
     driver.setLook("rings");
