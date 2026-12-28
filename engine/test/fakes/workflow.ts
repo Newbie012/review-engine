@@ -257,6 +257,7 @@ export class WorkflowRunner {
     writeFileSync(outputFile, "");
 
     const { engineAddress } = this.state;
+
     const source: Record<string, string> =
       engineAddress === null ? {} : { ENGINE_ADDRESS: engineAddress };
 
