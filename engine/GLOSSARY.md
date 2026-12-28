@@ -88,4 +88,4 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | **Rule**        | One line of the memory.                                                                      |                  |
 | **Metrics**     | What it saves about each run. Older runs have less: some parts came later.                   | stats, analytics |
 | **Usage**       | The time, turns, tokens, cost and Claude models of a run.                                    |                  |
-| **Preparation** | The steps in `prepare/` that get a repository ready for tests.                               | setup            |
+| **Preparation** | The steps in a repository that get it ready for tests, in `.github/prepare-review/`.         | setup            |

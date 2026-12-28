@@ -28,7 +28,6 @@ export type HomeData = {
   settings: SettingsFile;
   runs: PastRun[];
   memories: Record<string, Memory>;
-  prepared: string[];
 };
 
 export type DashboardData = HomeData & {

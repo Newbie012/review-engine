@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { readApp, readDashboard, SignedOutError } from "@/lib/api";
+import { readApp, readDashboard, readPreparation, SignedOutError } from "@/lib/api";
 import { shortenName } from "@/lib/format";
 
 const WHILE_REVIEWING = 10_000;
@@ -28,6 +28,13 @@ export function useDashboardQuery() {
 
 export function useAppQuery() {
   return useQuery({ queryKey: ["app"], queryFn: readApp, retry: 2, staleTime: Infinity });
+}
+
+export function usePreparationQuery(repository: string) {
+  return useQuery({
+    queryKey: ["preparation", repository],
+    queryFn: () => readPreparation(repository),
+  });
 }
 
 export function useApp() {

@@ -6,6 +6,7 @@ import { type Action, isRole } from "../settings/roles.ts";
 import { type Person, readChanges } from "../settings/settings.ts";
 import type { Memory } from "./dashboard-data.ts";
 import type { RoleChange } from "./home-repository.ts";
+import { isPrepared } from "./is-prepared.ts";
 import { type AppEnv, findInsider } from "./sign-in.ts";
 
 const REPOSITORY = "/repositories/:owner/:name";
@@ -52,6 +53,11 @@ export const api = new Hono<AppEnv>()
     const { person, home, repository } = await openRepository(c, action);
     await home.saveRepository({ repository, changes: c.req.valid("json"), person });
     return c.json({});
+  })
+  .get(`${REPOSITORY}/preparation`, async (c) => {
+    const action = "change the repository's settings";
+    const { github, repository } = await openRepository(c, action);
+    return c.json({ isPrepared: await isPrepared(github, repository) });
   })
   .post("/approvals", checkPerson, async (c) => {
     const { person, home, github } = openShared(c, "approve people");

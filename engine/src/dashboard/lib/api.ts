@@ -33,6 +33,12 @@ export function saveRepositorySettings(repository: string, json: Partial<Setting
   return api.repositories[":owner"][":name"].settings.$put({ param: toParam(repository), json });
 }
 
+export async function readPreparation(repository: string) {
+  const param = toParam(repository);
+  const response = await api.repositories[":owner"][":name"].preparation.$get({ param });
+  return response.json();
+}
+
 export function approvePerson(login: string) {
   return api.approvals.$post({ json: { login } });
 }

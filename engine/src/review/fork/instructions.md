@@ -3,7 +3,7 @@
 Someone from outside wrote this code, so you can't run anything. You only read, and a separate machine without any secrets runs your tests. Everything else is as in `engine/src/review/instructions.md`.
 
 - `CLAUDE.md`, `.claude` and links to other files are taken out of `pr/`. That isn't part of the PR.
-- `pr/` isn't installed here. On the other machine, the steps in `prepare/<owner>/<repository>/action.yml` have run. Anything else that a test needs, such as another database, has to be started by one of your commands.
+- `pr/` isn't installed here. On the other machine, the steps in `base/.github/prepare-review/action.yml` have run, if that file is there. Anything else that a test needs, such as another database, has to be started by one of your commands.
 
 ## First step
 

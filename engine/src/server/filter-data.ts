@@ -12,7 +12,7 @@ type Unfiltered = {
 
 export function filterData({ data, activeRuns, login, isAdmin, roles }: Unfiltered) {
   const everywhere = isAdmin ? "admin" : null;
-  const { settings, runs, memories, prepared } = data;
+  const { settings, runs, memories } = data;
 
   return {
     settings: {
@@ -28,9 +28,6 @@ export function filterData({ data, activeRuns, login, isAdmin, roles }: Unfilter
       .map((run) => (can(everywhere, "see other people") ? run : hideOthers(run, login))),
     activeRuns: activeRuns.filter(({ repository }) => canIn(repository, "see reviews")),
     memories: filterMemories({ memories, login, everywhere, canIn }),
-    prepared: prepared.filter((repository) => {
-      return canIn(repository, "change the repository's settings");
-    }),
   };
 
   function canIn(repository: string, action: Action): boolean {

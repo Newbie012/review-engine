@@ -76,6 +76,7 @@ type AccessChange = { person: PersonTestModel; repository: string; access: Acces
 type Rename = { person: PersonTestModel; login: string };
 
 type OnePull = { pull: PullNameTestModel };
+type OneRepository = { repository: string };
 
 type PullAction = { pull: PullTestModel; by: PersonTestModel };
 
@@ -561,9 +562,17 @@ export class TestDriver {
 
   createPreparation(overrides?: Partial<PreparationTestModel>): PreparationTestModel {
     const preparation = generatePreparationTestModel(overrides);
-    const { name } = this.getRepository(preparation.repository);
-    this.state.homeFiles.set(`prepare/${name}/action.yml`, preparation.steps);
+    const { files } = this.getRepository(preparation.repository);
+    files[".github/prepare-review/action.yml"] = preparation.steps;
     return preparation;
+  }
+
+  closeFiles({ repository }: OneRepository) {
+    this.state.closedFiles.push(this.getRepository(repository).name);
+  }
+
+  readPreparation({ repository }: OneRepository): Promise<Response> {
+    return this.sendRequest({ path: `/api/repositories/${repository}/preparation` });
   }
 
   listCommits(): CommitTestModel[] {

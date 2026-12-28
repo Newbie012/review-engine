@@ -69,18 +69,16 @@ describe("settings", () => {
 
     // ASSERT
     expect(driver.findPageLink("These steps")).toBe(
-      "https://github.com/acme/reviews/blob/main/prepare/acme/shop/action.yml",
+      "https://github.com/acme/shop/blob/HEAD/.github/prepare-review/action.yml",
     );
   });
 
-  it("should offer to add the steps to a repository without them", async ({ driver }) => {
+  it("should say where to put the steps in a repository without them", async ({ driver }) => {
     // ACT
     await driver.openPage({ person: driver.admin, path: "/settings?repository=acme/shop" });
 
     // ASSERT
-    expect(driver.findPageLink("Add the steps")).toBe(
-      "https://github.com/acme/reviews/new/main?filename=prepare/acme/shop/action.yml",
-    );
+    expect(driver.readPage()).toContain("Put the steps in .github/prepare-review/action.yml");
   });
 
   it("should be locked for someone who isn't an admin", async ({ driver }) => {

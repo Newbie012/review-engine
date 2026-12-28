@@ -71,7 +71,6 @@ jobs:
             /memory/${{ env.REPOSITORY }}.md
             /memory/contributors/${{ env.AUTHOR }}.md
             /memory/organization.md
-            /prepare/${{ env.REPOSITORY }}/
       - &get-engine
         name: Get the engine from the repository of this workflow, when that isn't the home
         if: job.workflow_repository != github.repository
@@ -100,16 +99,6 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Keep only what the tests need
-        run: |
-          mkdir -p tests/prepare tests/review
-          cp -r "prepare/$REPOSITORY" tests/prepare/current || echo "This repository has no steps to prepare it."
-          cp -r engine/src/review/actions.ts engine/src/review/fork tests/review/
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: tests
-          path: tests
-          retention-days: 1
       - &pull
         id: pull
         uses: ./engine/actions/read-pull
@@ -126,6 +115,16 @@ jobs:
         run: |
           find base pr -type l -delete
           find pr \( -name .claude -o -iname 'claude*.md' \) -prune -exec rm -rf {} +
+      - name: Keep only what the tests need
+        run: |
+          mkdir -p tests/prepare tests/review
+          cp -r base/.github/prepare-review tests/prepare/current || echo "This repository has no steps to prepare it."
+          cp -r engine/src/review/actions.ts engine/src/review/fork tests/review/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests
+          path: tests
+          retention-days: 1
       - &claude
         run: npm install --global @anthropic-ai/claude-code@2.1.358
       - id: read

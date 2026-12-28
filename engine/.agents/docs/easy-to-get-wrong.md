@@ -1,6 +1,6 @@
 # Easy to get wrong
 
-What earlier PRs taught about this code. Before a change, or a review of one, read "Decided" and the part about it. The paths here start in `engine/src/`, except `docs/`, `test/`, `.agents/`, `actions/`, `AGENTS.md` and `GLOSSARY.md`, which are in `engine/`. `prepare/` is in the home, and `context/` exists only in a run.
+What earlier PRs taught about this code. Before a change, or a review of one, read "Decided" and the part about it. The paths here start in `engine/src/`, except `docs/`, `test/`, `.agents/`, `actions/`, `AGENTS.md` and `GLOSSARY.md`, which are in `engine/`. `context/` exists only in a run.
 
 ## Decided
 
@@ -26,7 +26,7 @@ These look like mistakes, but are on purpose:
 
 - The tests don't run the workflow files or `actions/`. After a change there, follow each input and output through `review.yml`, `review-fork.yml` and `read-pull`, and run changed shell or `jq` lines on `context/`.
 - `metrics.yml` commits and pulls in the home's own checkout, so a step that changes or replaces tracked files can stop the push. After a change to its steps, run them in a throwaway git repository with the same engine copy, an older one and none, and once with a new commit on the remote.
-- `shell: bash` in a workflow or in `prepare/` stops at the first command that fails, also inside `{ … } &`, and without `context/prepared.txt` a review keeps waiting. Run such a step with `bash --noprofile --norc -eo pipefail` and let each command fail in turn.
+- `shell: bash` in a workflow or in `.github/prepare-review/` stops at the first command that fails, also inside `{ … } &`, and without `context/prepared.txt` a review keeps waiting. Run such a step with `bash --noprofile --norc -eo pipefail` and let each command fail in turn.
 - A job that runs code from a fork must not reach or read anything of the home. Look at the cache, which holds earlier sessions, artifacts and tokens too.
 - Outside forks, Claude has Bash, so a file left out of the checkout isn't out of reach. When a change should hide something, also try `git show HEAD:<file>`, and look at what each token can read.
 - The server sends a tag as `reply` when the PR has the label, and adds the label when it doesn't. `review/start.ts` finds out if the PR is from a fork. Try each trigger (`review`, `again`, `reply`, `learn`) with and without the label and an earlier review, and from a fork.

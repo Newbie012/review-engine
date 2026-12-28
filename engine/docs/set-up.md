@@ -4,7 +4,7 @@ Each organization has its own home repository, its own app on GitHub and its own
 
 Reviews always run on GitHub Actions, in the home. The server only needs a place that GitHub and your people can reach. It runs on Node, for example with Docker, or on Cloudflare.
 
-1. **Copy this repository** into the organization. Delete `memory/`, `prepare/`, `metrics/` and `METRICS.md`, and change [`app.json`](#appjson) and `settings.json`.
+1. **Copy this repository** into the organization. Delete `memory/`, `metrics/` and `METRICS.md`, and change [`app.json`](#appjson) and `settings.json`.
 2. **Create the app.** Sign in with `gh auth login`, then run `pnpm -C engine install` and `pnpm run setup`. It opens a page on `localhost:4870` that creates the app on GitHub. When it stops halfway, run it again: it goes on with the same app. To use the page from another device, put a tunnel in front of it and set `SETUP_URL` to the tunnel's address.
 3. **Start the server**, [on Node](#the-server-on-node) or [on Cloudflare](#the-server-on-cloudflare), with the five secrets that setup writes to `secrets.env`. Keep that file private, because anyone who has it can act as the app.
 4. **Add the secret `ANTHROPIC_API_KEY`** to the copy. For your own projects, the token that `claude setup-token` prints works too, as `CLAUDE_CODE_OAUTH_TOKEN`.

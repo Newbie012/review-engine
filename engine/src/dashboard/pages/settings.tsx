@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { toPreparationPath } from "../../settings/paths.ts";
+import { PREPARATION } from "../../settings/paths.ts";
 import { OptIn } from "@/components/opt-in";
 import { PageHead } from "@/components/page-head";
 import { PeopleRoles } from "@/components/people-roles";
 import { SettingsForm } from "@/components/settings-form";
 import { saveDefaults, saveRepositorySettings } from "@/lib/api";
-import { useDashboard } from "@/lib/dashboard";
-import { useCan, useCanOpenHome } from "@/lib/roles";
+import { useDashboard, usePreparationQuery } from "@/lib/dashboard";
+import { useCan } from "@/lib/roles";
 import { useRepository } from "@/lib/search";
 
 export function SettingsPage() {
@@ -60,10 +60,9 @@ function SharedSettings() {
 type RepositorySettingsProps = { repository: string };
 
 function RepositorySettings({ repository }: RepositorySettingsProps) {
-  const { settings, prepared } = useDashboard();
+  const { settings } = useDashboard();
   const can = useCan();
   const saved = settings.repositories[repository] ?? {};
-  const file = toPreparationPath(repository);
 
   if (!can("change the repository's settings", repository)) {
     return (
@@ -82,25 +81,36 @@ function RepositorySettings({ repository }: RepositorySettingsProps) {
         isLocked={false}
         onSave={(changes) => saveRepositorySettings(repository, changes)}
       />
-      <Section
-        title="Test setup"
-        text={
-          prepared.includes(repository) ? (
-            <>
-              <HomeLink path={`blob/main/${file}`}>These steps</HomeLink> run before each review, so
-              the tests are ready.
-            </>
-          ) : (
-            <>
-              Every review has to find out how to run the tests.{" "}
-              <HomeLink path={`new/main?filename=${file}`}>Add the steps</HomeLink> to make reviews
-              faster.
-            </>
-          )
-        }
-      />
+      <TestSetup repository={repository} />
       {can("approve people") && <PeopleRoles repository={repository} />}
     </>
+  );
+}
+
+function TestSetup({ repository }: RepositorySettingsProps) {
+  const { data } = usePreparationQuery(repository);
+
+  if (data === undefined) {
+    return null;
+  }
+
+  return (
+    <Section
+      title="Test setup"
+      text={
+        data.isPrepared ? (
+          <>
+            <GitHubLink path={`${repository}/blob/HEAD/${PREPARATION}`}>These steps</GitHubLink> run
+            before each review, so the tests are ready.
+          </>
+        ) : (
+          <>
+            Every review has to find out how to run the tests. Put the steps in{" "}
+            <code>{PREPARATION}</code> in the repository to make reviews faster.
+          </>
+        )
+      }
+    />
   );
 }
 
@@ -115,19 +125,12 @@ function Section({ title, text }: SectionProps) {
   );
 }
 
-type HomeLinkProps = { path: string; children: ReactNode };
+type GitHubLinkProps = { path: string; children: ReactNode };
 
-function HomeLink({ path, children }: HomeLinkProps) {
-  const { home } = useDashboard();
-
-  return useCanOpenHome() ? (
-    <a
-      href={`https://github.com/${home}/${path}`}
-      className="text-foreground underline underline-offset-3"
-    >
+function GitHubLink({ path, children }: GitHubLinkProps) {
+  return (
+    <a href={`https://github.com/${path}`} className="text-foreground underline underline-offset-3">
       {children}
     </a>
-  ) : (
-    children
   );
 }
