@@ -40,6 +40,8 @@ type ReviewStart = {
   "started-by": string;
 };
 
+type StartedRun = { trigger: string; repository: string; number: number; since: string };
+
 type RepositoryName = { owner: string; repo: string };
 
 type RepositoryFile = { path: string; oid: string; text: string };
@@ -67,6 +69,17 @@ export class HomeRepository {
       ref: "main",
       inputs,
     });
+  }
+
+  async hasRun({ trigger, repository, number, since }: StartedRun): Promise<boolean> {
+    const runs = await this.github.paginate(this.github.rest.actions.listWorkflowRuns, {
+      ...this.name,
+      workflow_id: "review.yml",
+      created: `>=${since.slice(0, 19)}Z`,
+      per_page: 100,
+    });
+
+    return runs.some(({ display_title: title }) => title === `${trigger} ${repository}#${number}`);
   }
 
   async readAll(): Promise<HomeData> {

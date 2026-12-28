@@ -36,7 +36,17 @@ export type Trigger = {
   opened: OpenedPull | null;
 };
 
+const STARTING_ACTIONS: Record<string, string[]> = {
+  pull_request: ["opened", "ready_for_review", "labeled", "synchronize", "reopened", "closed"],
+  issue_comment: ["created"],
+  pull_request_review_comment: ["created"],
+};
+
 type Delivery = { name: string | null; event: WebhookEvent; reviewer: string };
+
+export function canStartRun(name: string, action: string | null): boolean {
+  return action !== null && (STARTING_ACTIONS[name] ?? []).includes(action);
+}
 
 export function findTrigger(delivery: Delivery): Trigger | null {
   const { event, reviewer } = delivery;

@@ -2,6 +2,8 @@ import { sign as signWebhook } from "@octokit/webhooks-methods";
 import { sign as signSession } from "hono/jwt";
 import { test, vi } from "vitest";
 import type { DashboardData, PastRun } from "../src/server/dashboard-data.ts";
+import { EventReader } from "../src/server/event-reader.ts";
+import { openApp } from "../src/server/open-app.ts";
 import { createServer } from "../src/server/server.ts";
 import type { AppInfo } from "../src/settings/app-info.ts";
 import {
@@ -138,7 +140,9 @@ type SettingsForm = { repository?: string; changes: object; origin?: string };
 
 type MemoryForm = MemoryTestModel & { version?: string };
 
-type NodeStart = { without: string[] };
+type NodeStart = { without: string[]; asksForEvents?: boolean };
+
+type EventsFailure = { status: number; headers: Record<string, string> };
 
 type SetupStart = { isSignedIn: boolean };
 
@@ -173,6 +177,8 @@ export class TestDriver {
   private readonly log = vi.spyOn(console, "log");
   private isServerBroken = false;
   private isServerBlocked = false;
+  private reader: EventReader | undefined;
+  private hiddenMinutes: number | undefined;
   private readonly cookies = new Map<string, string>();
   private workflow: WorkflowRunner | undefined;
   private browser: Browser | undefined;
@@ -269,6 +275,10 @@ export class TestDriver {
   async pushToPull({ pull, by }: PullAction) {
     pull.sha = `${pull.sha}-next`;
     await this.sendPullEvent({ action: "synchronize", pull, by });
+  }
+
+  async editPull({ pull, by }: PullAction) {
+    await this.sendPullEvent({ action: "edited", pull, by });
   }
 
   async closePull({ pull, by }: PullAction) {
@@ -583,6 +593,33 @@ export class TestDriver {
     return this.log.mock.calls.map(([line]) => JSON.parse(line));
   }
 
+  hideServer({ minutesAgo }: { minutesAgo: number }) {
+    this.hiddenMinutes = minutesAgo;
+  }
+
+  async restartServer() {
+    const app = openApp({ ...SECRETS, APP_PRIVATE_KEY: await privateKey });
+    this.reader = new EventReader({ app, appInfo });
+  }
+
+  async askForEvents(): Promise<number> {
+    if (this.reader === undefined) {
+      await this.restartServer();
+    }
+
+    const pause = await this.reader?.read();
+    await this.sendWaitingWebhooks();
+    return pause ?? 0;
+  }
+
+  failEvents(failure: EventsFailure | undefined) {
+    this.state.eventsFailure = failure;
+  }
+
+  listEventRequests(): string[] {
+    return this.state.deliveryRequests.splice(0);
+  }
+
   blockServer() {
     this.isServerBlocked = true;
   }
@@ -771,11 +808,14 @@ export class TestDriver {
     return sync.run({ version, answer });
   }
 
-  async startOnNode({ without }: NodeStart) {
+  async startOnNode({ without, asksForEvents }: NodeStart) {
     const { NodeServer } = await import("./fakes/node-server.ts");
     const secrets = Object.entries({ ...SECRETS, APP_PRIVATE_KEY: await privateKey });
     const known = secrets.filter(([name]) => !without.includes(name));
-    this.nodeServer = new NodeServer(Object.fromEntries(known));
+    this.nodeServer = new NodeServer({
+      ...Object.fromEntries(known),
+      ...(asksForEvents && { ASK_FOR_EVENTS: "true" }),
+    });
   }
 
   openOnNode(path: string): Promise<NodeAnswerTestModel> {
@@ -784,6 +824,10 @@ export class TestDriver {
 
   openConnectionToNode(): Promise<void> {
     return this.getNodeServer().openConnection();
+  }
+
+  waitForNodeOutput(line: string): Promise<void> {
+    return this.getNodeServer().waitForOutput(line);
   }
 
   stopOnNode(): Promise<number | null> {
@@ -795,9 +839,7 @@ export class TestDriver {
   }
 
   async sendWebhook({ name, event, signature }: Delivery): Promise<Response> {
-    const { repository } = event as { repository?: { owner: { login: string } } };
-    const id = this.state.findInstallation(repository?.owner.login ?? "acme");
-    const body = JSON.stringify({ installation: { id }, ...event });
+    const body = JSON.stringify(this.addInstallation({ name, event }).event);
 
     return this.sendToServer(
       new Request(app.site, {
@@ -829,6 +871,10 @@ export class TestDriver {
 
   disableAccount(account: string) {
     this.state.suspendedAccounts.push(account);
+  }
+
+  enableAccount(account: string) {
+    this.state.suspendedAccounts.splice(this.state.suspendedAccounts.indexOf(account), 1);
   }
 
   addAccounts(accounts: string[] | undefined) {
@@ -916,8 +962,19 @@ export class TestDriver {
     await this.sendWaitingWebhooks();
   }
 
+  private addInstallation({ name, event }: WebhookEvent): WebhookEvent {
+    const { repository } = event as { repository?: { owner: { login: string } } };
+    const id = this.state.findInstallation(repository?.owner.login ?? "acme");
+    return { name, event: { installation: { id }, ...event } };
+  }
+
   private async sendWaitingWebhooks() {
     for (let next = this.state.events.shift(); next; next = this.state.events.shift()) {
+      if (this.hiddenMinutes !== undefined) {
+        this.state.addDelivery({ ...this.addInstallation(next), minutesAgo: this.hiddenMinutes });
+        continue;
+      }
+
       const response = await this.sendWebhook(next);
 
       if (!response.ok) {

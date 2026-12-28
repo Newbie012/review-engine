@@ -4,6 +4,9 @@ import { Hono } from "hono";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { APP_INFO } from "../settings/paths.ts";
+import type { AppInfo } from "../settings/app-info.ts";
+import { EventReader } from "./event-reader.ts";
+import { type AppSecrets, openApp } from "./open-app.ts";
 import { createServer } from "./server.ts";
 
 const SECRETS = [
@@ -40,14 +43,31 @@ const assets = new Hono()
   );
 
 const env = { ...process.env, ASSETS: assets };
-const server = createServer(JSON.parse(readFileSync(APP_INFO, "utf8")));
+const appInfo: AppInfo = JSON.parse(readFileSync(APP_INFO, "utf8"));
+const server = createServer(appInfo);
+
+const secrets: AppSecrets = {
+  APP_ID: process.env.APP_ID ?? "",
+  APP_PRIVATE_KEY: process.env.APP_PRIVATE_KEY ?? "",
+  WEBHOOK_SECRET: process.env.WEBHOOK_SECRET ?? "",
+  APP_CLIENT_ID: process.env.APP_CLIENT_ID ?? "",
+  APP_CLIENT_SECRET: process.env.APP_CLIENT_SECRET ?? "",
+};
+
+const reader = new EventReader({ app: openApp(secrets), appInfo });
 
 const listening = serve(
   { fetch: (request) => server.fetch(request, env), port: Number(process.env.PORT ?? 3000) },
   ({ port }) => console.log(`Listening on port ${port}.`),
 );
 
+if (process.env.ASK_FOR_EVENTS === "true") {
+  reader.start();
+  console.log("Asking GitHub for events.");
+}
+
 process.on("SIGTERM", () => {
+  reader.stop();
   listening.close();
   setTimeout(() => process.exit(), TIME_TO_FINISH).unref();
 });

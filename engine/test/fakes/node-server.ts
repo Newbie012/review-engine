@@ -10,6 +10,11 @@ import { fileURLToPath } from "node:url";
 import type { NodeAnswerTestModel } from "../glossary.ts";
 import { appInfo } from "./github.ts";
 
+const GITHUB = `globalThis.fetch = async (input) => {
+  console.log("GitHub was asked for " + new URL(input.url ?? input).pathname);
+  return Response.json([]);
+};`;
+
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 export class NodeServer {
@@ -32,7 +37,9 @@ export class NodeServer {
     writeFileSync(path.join(pages, "rings/5.svg"), "The ring");
     writeFileSync(path.join(this.dir, "app.json"), JSON.stringify(appInfo));
 
-    this.child = spawn(process.execPath, ["src/server/node.ts"], {
+    writeFileSync(path.join(this.dir, "github.mjs"), GITHUB);
+
+    this.child = spawn(process.execPath, ["--import", "./github.mjs", "src/server/node.ts"], {
       cwd: this.dir,
       env: Object.assign(Object.create(null), { PORT: "0", ...secrets }),
     });
@@ -58,6 +65,12 @@ export class NodeServer {
     const socket = connect(Number(await this.findPort()), "127.0.0.1");
     socket.on("error", () => {});
     await once(socket, "connect");
+  }
+
+  async waitForOutput(line: string) {
+    while (!this.output.includes(line) && this.child.exitCode === null) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
   }
 
   async waitForEnd(): Promise<string> {

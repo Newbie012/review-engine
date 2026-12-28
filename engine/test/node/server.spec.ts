@@ -68,6 +68,34 @@ describe("server on Node", () => {
     expect(code).toBe(0);
   });
 
+  it("should ask GitHub for events when it's told to, and still stop at once", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    await driver.startOnNode({ without: [], asksForEvents: true });
+    await driver.waitForNodeOutput("GitHub was asked for /app/hook/deliveries");
+    const askedAt = performance.now();
+
+    // ACT
+    const code = await driver.stopOnNode();
+
+    // ASSERT
+    expect(code).toBe(0);
+    expect(performance.now() - askedAt).toBeLessThan(2500);
+  });
+
+  it("should leave GitHub alone when it isn't told to ask", async ({ driver }) => {
+    // ARRANGE
+    await driver.startOnNode({ without: [] });
+    await driver.stopOnNode();
+
+    // ACT
+    const output = await driver.readNodeOutput();
+
+    // ASSERT
+    expect(output).not.toContain("Asking GitHub for events.");
+  });
+
   it("should say which secrets are missing", async ({ driver }) => {
     // ARRANGE
     await driver.startOnNode({ without: ["WEBHOOK_SECRET", "APP_CLIENT_ID"] });
