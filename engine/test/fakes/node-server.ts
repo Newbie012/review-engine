@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { text } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
+import type { AppInfo } from "../../src/settings/app-info.ts";
 import type { NodeAnswerTestModel } from "../glossary.ts";
 import { appInfo } from "./github.ts";
 
@@ -22,7 +23,7 @@ export class NodeServer {
   private readonly child: ChildProcess;
   private output = "";
 
-  constructor(secrets: Record<string, string>) {
+  constructor(secrets: Record<string, string>, info: AppInfo) {
     const pages = path.join(this.dir, "src/dashboard/dist");
 
     for (const part of ["src/server", "src/settings", "package.json"]) {
@@ -35,7 +36,7 @@ export class NodeServer {
     writeFileSync(path.join(pages, "assets/app.js"), "The code");
     mkdirSync(path.join(pages, "rings"));
     writeFileSync(path.join(pages, "rings/5.svg"), "The ring");
-    writeFileSync(path.join(this.dir, "app.json"), JSON.stringify(appInfo));
+    writeFileSync(path.join(this.dir, "app.json"), JSON.stringify(info));
 
     writeFileSync(path.join(this.dir, "github.mjs"), GITHUB);
 

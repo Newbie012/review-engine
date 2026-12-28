@@ -3,15 +3,15 @@ import { it } from "../test-driver.ts";
 
 const deliveries = "/app/hook/deliveries";
 
-describe("events that the server asks for", () => {
+describe("polling", () => {
   it("should start a review of a PR that got the label", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull();
-    driver.hideServer({ minutesAgo: 0 });
+    driver.usePolling({ minutesAgo: 0 });
     await driver.addLabel({ pull, by: driver.admin });
 
     // ACT
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     const { repository, number } = pull;
@@ -23,12 +23,12 @@ describe("events that the server asks for", () => {
   it("should start each run once, however often it asks", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull();
-    driver.hideServer({ minutesAgo: 0 });
+    driver.usePolling({ minutesAgo: 0 });
     await driver.addLabel({ pull, by: driver.admin });
 
     // ACT
-    await driver.askForEvents();
-    await driver.askForEvents();
+    await driver.pollEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listRuns()).toHaveLength(1);
@@ -37,13 +37,13 @@ describe("events that the server asks for", () => {
   it("should not start a run again after a restart", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull();
-    driver.hideServer({ minutesAgo: 5 });
+    driver.usePolling({ minutesAgo: 5 });
     await driver.addLabel({ pull, by: driver.admin });
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ACT
     await driver.restartServer();
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listRuns()).toHaveLength(1);
@@ -52,15 +52,15 @@ describe("events that the server asks for", () => {
   it("should not add the label again after a restart", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull();
-    driver.hideServer({ minutesAgo: 5 });
+    driver.usePolling({ minutesAgo: 5 });
     await driver.commentOnPull({ pull, by: driver.admin, text: "@review-owl have a look" });
-    await driver.askForEvents();
-    await driver.askForEvents();
+    await driver.pollEvents();
+    await driver.pollEvents();
     driver.listLabels({ pull }).splice(0);
 
     // ACT
     await driver.restartServer();
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listLabels({ pull })).toEqual([]);
@@ -69,7 +69,7 @@ describe("events that the server asks for", () => {
   it("should catch up on what happened while it was down", async ({ driver }) => {
     // ARRANGE
     const pulls = [1, 2, 3, 4, 5].map((number) => driver.createPull({ number }));
-    driver.hideServer({ minutesAgo: 50 });
+    driver.usePolling({ minutesAgo: 50 });
 
     for (const pull of pulls) {
       await driver.addLabel({ pull, by: driver.admin });
@@ -77,7 +77,7 @@ describe("events that the server asks for", () => {
 
     // ACT
     await driver.restartServer();
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     const numbers = driver.listRuns().map(({ pull }) => pull.number);
@@ -87,12 +87,12 @@ describe("events that the server asks for", () => {
   it("should leave out what is more than an hour old", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull();
-    driver.hideServer({ minutesAgo: 70 });
+    driver.usePolling({ minutesAgo: 70 });
     await driver.addLabel({ pull, by: driver.admin });
 
     // ACT
-    await driver.askForEvents();
-    await driver.askForEvents();
+    await driver.pollEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listRuns()).toEqual([]);
@@ -101,14 +101,14 @@ describe("events that the server asks for", () => {
   it("should review a push that came after an earlier review", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull();
-    driver.hideServer({ minutesAgo: 0 });
+    driver.usePolling({ minutesAgo: 0 });
     await driver.addLabel({ pull, by: driver.admin });
-    await driver.askForEvents();
-    driver.hideServer({ minutesAgo: -1 });
+    await driver.pollEvents();
+    driver.usePolling({ minutesAgo: -1 });
     await driver.pushToPull({ pull, by: driver.admin });
 
     // ACT
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listRuns()).toHaveLength(2);
@@ -117,12 +117,12 @@ describe("events that the server asks for", () => {
   it("should start one run for two pushes that it finds together", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull({ labeledBy: driver.admin });
-    driver.hideServer({ minutesAgo: 1 });
+    driver.usePolling({ minutesAgo: 1 });
     await driver.pushToPull({ pull, by: driver.admin });
     await driver.pushToPull({ pull, by: driver.admin });
 
     // ACT
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listRuns()).toHaveLength(1);
@@ -131,19 +131,31 @@ describe("events that the server asks for", () => {
   it("should open only events that can start something", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull({ labeledBy: driver.admin });
-    driver.hideServer({ minutesAgo: 0 });
+    driver.usePolling({ minutesAgo: 0 });
     await driver.editPull({ pull, by: driver.admin });
 
     // ACT
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listEventRequests()).toEqual([deliveries]);
   });
 
+  it("should not take webhooks", async ({ driver }) => {
+    // ARRANGE
+    driver.usePolling({ minutesAgo: 0 });
+    const event = { action: "labeled" };
+
+    // ACT
+    const response = await driver.sendWebhook({ name: "pull_request", event });
+
+    // ASSERT
+    expect(response.status).toBe(403);
+  });
+
   it("should ask again after ten seconds", async ({ driver }) => {
     // ACT
-    const pause = await driver.askForEvents();
+    const pause = await driver.pollEvents();
 
     // ASSERT
     expect(pause).toBe(10_000);
@@ -159,7 +171,7 @@ describe("events that the server asks for", () => {
     driver.failEvents({ status, headers });
 
     // ACT
-    const pause = await driver.askForEvents();
+    const pause = await driver.pollEvents();
 
     // ASSERT
     expect(pause).toBe(seconds * 1000);
@@ -172,7 +184,7 @@ describe("events that the server asks for", () => {
     driver.failEvents({ status: 403, headers });
 
     // ACT
-    const pause = await driver.askForEvents();
+    const pause = await driver.pollEvents();
 
     // ASSERT
     expect(pause).toBeGreaterThan(590_000);
@@ -181,14 +193,14 @@ describe("events that the server asks for", () => {
   it("should go on with an event that failed before", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull();
-    driver.hideServer({ minutesAgo: 0 });
+    driver.usePolling({ minutesAgo: 0 });
     await driver.addLabel({ pull, by: driver.admin });
     driver.disableAccount("acme");
-    await driver.askForEvents();
+    await driver.pollEvents();
     driver.enableAccount("acme");
 
     // ACT
-    await driver.askForEvents();
+    await driver.pollEvents();
 
     // ASSERT
     expect(driver.listRuns()).toHaveLength(1);
@@ -196,15 +208,15 @@ describe("events that the server asks for", () => {
 
   it("should give up on an event after three tries, and go on", async ({ driver }) => {
     // ARRANGE
-    driver.hideServer({ minutesAgo: 0 });
+    driver.usePolling({ minutesAgo: 0 });
     await driver.addLabel({ pull: driver.createPull(), by: driver.admin });
     driver.disableAccount("acme");
 
     // ACT
     const pauses = [
-      await driver.askForEvents(),
-      await driver.askForEvents(),
-      await driver.askForEvents(),
+      await driver.pollEvents(),
+      await driver.pollEvents(),
+      await driver.pollEvents(),
     ];
 
     // ASSERT

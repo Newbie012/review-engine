@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { APP_INFO } from "../settings/paths.ts";
 import type { AppInfo } from "../settings/app-info.ts";
-import { EventReader } from "./event-reader.ts";
+import { EventPoller } from "./event-poller.ts";
+import { findEventSource } from "./event-source.ts";
 import { type AppSecrets, openApp } from "./open-app.ts";
 import { createServer } from "./server.ts";
 
@@ -54,20 +55,20 @@ const secrets: AppSecrets = {
   APP_CLIENT_SECRET: process.env.APP_CLIENT_SECRET ?? "",
 };
 
-const reader = new EventReader({ app: openApp(secrets), appInfo });
+const poller =
+  findEventSource(appInfo) === "polling"
+    ? new EventPoller({ app: openApp(secrets), appInfo })
+    : undefined;
 
 const listening = serve(
   { fetch: (request) => server.fetch(request, env), port: Number(process.env.PORT ?? 3000) },
   ({ port }) => console.log(`Listening on port ${port}.`),
 );
 
-if (process.env.ASK_FOR_EVENTS === "true") {
-  reader.start();
-  console.log("Asking GitHub for events.");
-}
+poller?.start();
 
 process.on("SIGTERM", () => {
-  reader.stop();
+  poller?.stop();
   listening.close();
   setTimeout(() => process.exit(), TIME_TO_FINISH).unref();
 });

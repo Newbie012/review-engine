@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { describe, expect } from "vitest";
 import { app } from "../fakes/github.ts";
 import { it } from "../test-driver.ts";
@@ -68,11 +69,9 @@ describe("server on Node", () => {
     expect(code).toBe(0);
   });
 
-  it("should ask GitHub for events when it's told to, and still stop at once", async ({
-    driver,
-  }) => {
+  it("should poll GitHub with polling, and still stop at once", async ({ driver }) => {
     // ARRANGE
-    await driver.startOnNode({ without: [], asksForEvents: true });
+    await driver.startOnNode({ without: [], events: "polling" });
     await driver.waitForNodeOutput("GitHub was asked for /app/hook/deliveries");
     const askedAt = performance.now();
 
@@ -84,16 +83,29 @@ describe("server on Node", () => {
     expect(performance.now() - askedAt).toBeLessThan(2500);
   });
 
-  it("should leave GitHub alone when it isn't told to ask", async ({ driver }) => {
+  it.for([undefined, "webhook"])("should not poll with %s", async (events, { driver }) => {
     // ARRANGE
-    await driver.startOnNode({ without: [] });
+    await driver.startOnNode({ without: [], events });
+    await driver.openOnNode("/health");
+    await setTimeout(500);
     await driver.stopOnNode();
 
     // ACT
     const output = await driver.readNodeOutput();
 
     // ASSERT
-    expect(output).not.toContain("Asking GitHub for events.");
+    expect(output).not.toContain("GitHub was asked");
+  });
+
+  it("should not start with a way to get events that it doesn't know", async ({ driver }) => {
+    // ARRANGE
+    await driver.startOnNode({ without: [], events: "poling" });
+
+    // ACT
+    const output = await driver.readNodeOutput();
+
+    // ASSERT
+    expect(output).toContain('"events" in app.json is "poling". Write "webhook" or "polling".');
   });
 
   it("should say which secrets are missing", async ({ driver }) => {

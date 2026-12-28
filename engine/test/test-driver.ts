@@ -2,7 +2,7 @@ import { sign as signWebhook } from "@octokit/webhooks-methods";
 import { sign as signSession } from "hono/jwt";
 import { test, vi } from "vitest";
 import type { DashboardData, PastRun } from "../src/server/dashboard-data.ts";
-import { EventReader } from "../src/server/event-reader.ts";
+import { EventPoller } from "../src/server/event-poller.ts";
 import { openApp } from "../src/server/open-app.ts";
 import { createServer } from "../src/server/server.ts";
 import type { AppInfo } from "../src/settings/app-info.ts";
@@ -140,7 +140,7 @@ type SettingsForm = { repository?: string; changes: object; origin?: string };
 
 type MemoryForm = MemoryTestModel & { version?: string };
 
-type NodeStart = { without: string[]; asksForEvents?: boolean };
+type NodeStart = { without: string[]; events?: string };
 
 type EventsFailure = { status: number; headers: Record<string, string> };
 
@@ -177,8 +177,8 @@ export class TestDriver {
   private readonly log = vi.spyOn(console, "log");
   private isServerBroken = false;
   private isServerBlocked = false;
-  private reader: EventReader | undefined;
-  private hiddenMinutes: number | undefined;
+  private poller: EventPoller | undefined;
+  private pollingDelay: number | undefined;
   private readonly cookies = new Map<string, string>();
   private workflow: WorkflowRunner | undefined;
   private browser: Browser | undefined;
@@ -593,21 +593,22 @@ export class TestDriver {
     return this.log.mock.calls.map(([line]) => JSON.parse(line));
   }
 
-  hideServer({ minutesAgo }: { minutesAgo: number }) {
-    this.hiddenMinutes = minutesAgo;
+  usePolling({ minutesAgo }: { minutesAgo: number }) {
+    this.updateAppInfo({ events: "polling" });
+    this.pollingDelay = minutesAgo;
   }
 
   async restartServer() {
     const app = openApp({ ...SECRETS, APP_PRIVATE_KEY: await privateKey });
-    this.reader = new EventReader({ app, appInfo });
+    this.poller = new EventPoller({ app, appInfo });
   }
 
-  async askForEvents(): Promise<number> {
-    if (this.reader === undefined) {
+  async pollEvents(): Promise<number> {
+    if (this.poller === undefined) {
       await this.restartServer();
     }
 
-    const pause = await this.reader?.read();
+    const pause = await this.poller?.poll();
     await this.sendWaitingWebhooks();
     return pause ?? 0;
   }
@@ -808,14 +809,11 @@ export class TestDriver {
     return sync.run({ version, answer });
   }
 
-  async startOnNode({ without, asksForEvents }: NodeStart) {
+  async startOnNode({ without, events }: NodeStart) {
     const { NodeServer } = await import("./fakes/node-server.ts");
     const secrets = Object.entries({ ...SECRETS, APP_PRIVATE_KEY: await privateKey });
     const known = secrets.filter(([name]) => !without.includes(name));
-    this.nodeServer = new NodeServer({
-      ...Object.fromEntries(known),
-      ...(asksForEvents && { ASK_FOR_EVENTS: "true" }),
-    });
+    this.nodeServer = new NodeServer(Object.fromEntries(known), { ...appInfo, events });
   }
 
   openOnNode(path: string): Promise<NodeAnswerTestModel> {
@@ -970,8 +968,8 @@ export class TestDriver {
 
   private async sendWaitingWebhooks() {
     for (let next = this.state.events.shift(); next; next = this.state.events.shift()) {
-      if (this.hiddenMinutes !== undefined) {
-        this.state.addDelivery({ ...this.addInstallation(next), minutesAgo: this.hiddenMinutes });
+      if (this.pollingDelay !== undefined) {
+        this.state.addDelivery({ ...this.addInstallation(next), minutesAgo: this.pollingDelay });
         continue;
       }
 

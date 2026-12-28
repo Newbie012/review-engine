@@ -13,24 +13,24 @@ type Delivery = { id: string; delivered_at: string; event: string; action: strin
 
 type Page = { deliveries: Delivery[]; next: string | undefined };
 
-type Reader = { app: App; appInfo: AppInfo };
+type Poller = { app: App; appInfo: AppInfo };
 
-export class EventReader {
+export class EventPoller {
   private readonly app: App;
   private readonly appInfo: AppInfo;
   private readonly handled = new Map<string, number>();
   private readonly failures = new Map<string, number>();
-  private lastRead = Date.now();
+  private lastPoll = Date.now();
   private timer: ReturnType<typeof setTimeout> | undefined;
   private isStopped = false;
 
-  constructor({ app, appInfo }: Reader) {
+  constructor({ app, appInfo }: Poller) {
     this.app = app;
     this.appInfo = appInfo;
   }
 
   start() {
-    void this.readAndPlan();
+    void this.pollAndPlan();
   }
 
   stop() {
@@ -38,7 +38,7 @@ export class EventReader {
     clearTimeout(this.timer);
   }
 
-  async read(): Promise<number> {
+  async poll(): Promise<number> {
     try {
       const startedAt = Date.now();
 
@@ -46,20 +46,20 @@ export class EventReader {
         await this.handle(delivery);
       }
 
-      this.lastRead = startedAt;
+      this.lastPoll = startedAt;
       this.forgetOldDeliveries();
       return PAUSE;
     } catch (error) {
-      writeLog({ request: "read events", outcome: "failed", message: String(error) });
+      writeLog({ request: "poll events", outcome: "failed", message: String(error) });
       return findPause(error);
     }
   }
 
-  private async readAndPlan() {
-    const pause = await this.read();
+  private async pollAndPlan() {
+    const pause = await this.poll();
 
     if (!this.isStopped) {
-      this.timer = setTimeout(() => void this.readAndPlan(), pause);
+      this.timer = setTimeout(() => void this.pollAndPlan(), pause);
     }
   }
 
@@ -119,7 +119,7 @@ export class EventReader {
   }
 
   private findStart(): number {
-    return this.lastRead - ONE_HOUR;
+    return this.lastPoll - ONE_HOUR;
   }
 
   private forgetOldDeliveries() {

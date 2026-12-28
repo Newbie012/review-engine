@@ -5,6 +5,7 @@ import { RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { addReviewLabel } from "./add-review-label.ts";
 import { api } from "./api.ts";
+import { findEventSource } from "./event-source.ts";
 import { writeRequestLog } from "./log.ts";
 import { openApp } from "./open-app.ts";
 import { type AppEnv, finishSignIn, requireInsider, signOut, startSignIn } from "./sign-in.ts";
@@ -23,7 +24,10 @@ export function createServer(appInfo: AppInfo) {
   });
 
   server.get("/health", (c) => c.text("It runs."));
-  server.post("/", (c) => receiveWebhook({ app: c.get("app"), appInfo, request: c.req.raw }));
+
+  if (findEventSource(appInfo) === "webhook") {
+    server.post("/", (c) => receiveWebhook({ app: c.get("app"), appInfo, request: c.req.raw }));
+  }
 
   server.use(async (c, next) => {
     return new URL(c.req.url).host === new URL(appInfo.site).host ? next() : c.notFound();

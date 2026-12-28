@@ -1,6 +1,6 @@
 # How it works
 
-1. GitHub tells the server in `engine/src/server/` about new PRs, labels, pushes and comments, or [the server asks for them](set-up.md#when-github-cant-reach-the-server).
+1. GitHub tells the server in `engine/src/server/` about new PRs, labels, pushes and comments, or [the server asks for them with polling](set-up.md#when-github-cant-reach-the-server).
 2. The server checks who asked, and starts the `Review` workflow in this repository.
 3. The workflow checks who added the label, runs Claude with [instructions.md](../src/review/instructions.md), and posts the result to the PR.
 
