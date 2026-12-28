@@ -33,7 +33,7 @@ Ask before you run `pnpm run deploy` or `pnpm run setup`. The first changes the 
 | `engine/actions/`            | The step of a run that reads the PR                                                   |
 | `engine/docs/`               | The docs, for everyone who uses or runs the reviewer                                  |
 | `engine/test/`               | The tests, see [Tests](.agents/docs/testing.md)                                       |
-| `cloudflare.ts`              | Starts the server on Cloudflare, with this organization's `app.json`                  |
+| `wrangler.jsonc`             | The server's name and address on Cloudflare                                           |
 | `memory/`                    | What the reviewer learned. The reviewer and people change it, not a PR about the code |
 | `metrics/`                   | A file for each run, which only the reviewer writes. The same goes for `METRICS.md`   |
 | `prepare/`                   | The steps that get each repository ready for tests                                    |
@@ -44,7 +44,7 @@ Ask before you run `pnpm run deploy` or `pnpm run setup`. The first changes the 
 - **A merge changes the reviews at once, and the server only after a deploy.** Workflows and `engine/src/review/` run from `main`. So the old server has to work with the new workflow: merge a new workflow input before you deploy the server that sends it, and don't make it required.
 - **A review only sees the files that its workflow lists** under `sparse-checkout`. `review.yml` and `review-fork.yml` each have two lists: one for the home, and one under `get-engine` for a home without the code. The ones for forks leave out `engine/src/settings/`. The job that tries the tests of a fork gets even less: `engine/src/review/actions.ts`, `engine/src/review/fork/` and the steps in `prepare/`. When a script needs another file, or imports one, add it to both lists of that workflow. Keep the memory of other repositories out, because Claude reads code there that other people wrote.
 - **A job that runs code from a fork has no secrets**, and can't read this repository or its cache. Keep it that way.
-- **The server runs on Node and on Cloudflare**, from `engine/src/server/node.ts` and `cloudflare.ts`. Everything else in `engine/src/server/` has to work on both.
+- **The server runs on Node and on Cloudflare**, from `node.ts` and `cloudflare.ts` in `engine/src/server/`. Everything else in that folder has to work on both.
 - **Facts about one app stay in `app.json`**, such as its name, address and admins. Read them from there. The tests use an app that doesn't exist.
 - **The server decides who can do what**, with `can` in `engine/src/settings/roles.ts`. Hiding a button isn't enough. When you change who can do something, also change the sentences about it in `engine/docs/` and the dashboard.
 - **`engine/src/setup/` and [the setup page](docs/set-up.md) say the same** about permissions, events and secrets. Change both.

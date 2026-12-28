@@ -1,7 +1,7 @@
 {
   "$schema": "engine/node_modules/wrangler/config-schema.json",
   "name": "reviewer",
-  "main": "cloudflare.ts",
+  "main": "engine/src/server/cloudflare.ts",
   "compatibility_date": "2026-12-26",
   "build": { "command": "pnpm -C engine build", "watch_dir": "engine/src/dashboard" },
   "assets": {

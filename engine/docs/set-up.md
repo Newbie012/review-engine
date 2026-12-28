@@ -124,7 +124,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-`metrics.yml` can call its counterpart in the same way, with `contents: write`. It needs no inputs or secrets, but its own `schedule`, such as `cron: "0 5 * * *"`, or nothing starts it every day. To deploy the server, get `engine/` in the same version first.
+`metrics.yml` can call its counterpart in the same way, with `contents: write`. It needs no inputs or secrets, but its own `schedule`, such as `cron: "0 5 * * *"`, or nothing starts it every day. To deploy the server, get `engine/` in the same version first. On Cloudflare, the home also needs its own `wrangler.jsonc`: copy the one from this repository and change its name and address. Without a `package.json` in the home, run `engine/node_modules/.bin/wrangler deploy` where these docs say `pnpm run deploy`.
 
 Always write a full commit, not a branch. The code at that commit gets the home's secrets, so read what changed before you choose another one.
 
