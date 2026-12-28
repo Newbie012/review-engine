@@ -1,8 +1,8 @@
 # Set it up
 
-Each organization has its own copy of this repository, its own app on GitHub and its own server. Keep the copy private when it reviews a private repository: its logs, its memory and its metrics show code from there.
+Each organization has its own home repository, its own app on GitHub and its own server. The home is a copy of this repository, or [a home without the code](#a-home-without-the-code). Keep it private when it reviews a private repository: its logs, its memory and its metrics show code from there.
 
-Reviews always run on GitHub Actions, in the copy. The server only needs a place that GitHub and your people can reach. It runs on Node, for example with Docker, or on Cloudflare.
+Reviews always run on GitHub Actions, in the home. The server only needs a place that GitHub and your people can reach. It runs on Node, for example with Docker, or on Cloudflare.
 
 1. **Copy this repository** into the organization. Delete `memory/`, `prepare/`, `metrics/` and `METRICS.md`, and change [`app.json`](#appjson) and `settings.json`.
 2. **Create the app.** Sign in with `gh auth login`, then run `pnpm -C engine install` and `pnpm run setup`. It opens a page on `localhost:4870` that creates the app on GitHub. When it stops halfway, run it again: it goes on with the same app. To use the page from another device, put a tunnel in front of it and set `SETUP_URL` to the tunnel's address.
@@ -19,7 +19,7 @@ Reviews always run on GitHub Actions, in the copy. The server only needs a place
 - `accounts`: other organizations or people on GitHub whose repositories it reviews too, such as `["octocat"]`. The owner of `home` is always one. It ignores every other account. The app has to be public on GitHub for this, under Advanced in its settings, so that it can be installed there.
 - `look`: write `rings` for a plain ring with the score and its words, and words for the rest. Leave it out to use pictures of your own.
 - `pictures`: the address of a folder with the pictures for comments on GitHub. With `rings`, you can leave it out.
-  - Without an address, comments load the rings from this repository, in the version that wrote the comment. That works when everyone who reads the PRs can also open this repository. Emails show the words without the pictures.
+  - Without an address, comments load the rings from the repository that has the engine, in the version that wrote the comment. That works when everyone who reads the PRs can also open that repository. Emails show the words without the pictures.
   - With an address, it has to be public, because GitHub loads the pictures. An address inside your own network doesn't work. For `rings`, put a copy of `engine/src/dashboard/public/rings/` there, and make [a new copy](#bring-a-new-version-to-an-organization) for every new version. That copy may also be in another private repository on GitHub that everyone who reads the PRs can open.
   - Your own pictures need an address that doesn't redirect, because the dashboard shows them too: `1.png` to `5.png` for the scores, `reading.png` for a review that runs, `major.png`, `moderate.png` and `nitpick.png`, and the buttons `again-light.png`, `again-dark.png`, `continue-light.png` and `continue-dark.png`.
 - `remembersPeople`: write `false` when it shouldn't learn about the PRs of single people. What it already remembers stays until an admin deletes it.
@@ -124,7 +124,7 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
-`metrics.yml` can call its counterpart in the same way, with `contents: write`. To deploy the server, get `engine/` in the same version first.
+`metrics.yml` can call its counterpart in the same way, with `contents: write`. It needs no inputs or secrets, but its own `schedule`, such as `cron: "0 5 * * *"`, or nothing starts it every day. To deploy the server, get `engine/` in the same version first.
 
 Always write a full commit, not a branch. The code at that commit gets the home's secrets, so read what changed before you choose another one.
 
