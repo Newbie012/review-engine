@@ -23,6 +23,9 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
   - Without an address, comments load the rings from the repository that has the engine, in the version that wrote the comment. That works when everyone who reads the PRs can also open that repository. Emails show the words without the pictures.
   - With an address, it has to be public, because GitHub loads the pictures. An address inside your own network doesn't work. For `rings`, put a copy of `engine/src/dashboard/public/rings/` there, and make [a new copy](#bring-a-new-version-to-an-organization) for every new version. That copy may also be in another private repository on GitHub that everyone who reads the PRs can open.
   - Your own pictures need an address that doesn't redirect, because the dashboard shows them too: `1.png` to `5.png` for the scores, `reading.png` for a review that runs, `major.png`, `moderate.png` and `nitpick.png`, and the buttons `again-light.png`, `again-dark.png`, `continue-light.png` and `continue-dark.png`.
+- `logo`: your own logo for the dashboard and its tab, in light and dark. Comments don't use it. Write one of these:
+  - The address of a picture that everyone can open and that doesn't redirect.
+  - The picture itself, such as `data:image/svg+xml,...`. Then it needs no address. `jq -rR -s '"data:image/svg+xml," + @uri' logo.svg` prints it.
 - `remembersPeople`: write `false` when it shouldn't learn about the PRs of single people. What it already remembers stays until an admin deletes it.
 
 After you change it, restart the server on Node, or run `pnpm run deploy` for Cloudflare.

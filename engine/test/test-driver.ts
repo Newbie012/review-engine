@@ -738,6 +738,10 @@ export class TestDriver {
     this.updateAppInfo({ look });
   }
 
+  setLogo({ logo, look }: Pick<AppInfo, "logo" | "look">) {
+    this.updateAppInfo({ look, logo });
+  }
+
   removePicturesAddress() {
     this.updateAppInfo({ look: "rings", pictures: undefined });
   }

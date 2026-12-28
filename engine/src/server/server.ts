@@ -14,7 +14,10 @@ import { receiveWebhook } from "./webhook.ts";
 const SAFE_METHODS = ["GET", "HEAD"];
 
 export function createServer(appInfo: AppInfo) {
-  const pictures = appInfo.pictures === undefined ? [] : [new URL(appInfo.pictures).origin];
+  const pictures = [appInfo.pictures, appInfo.logo]
+    .filter((address) => address !== undefined)
+    .map(toPictureSource);
+
   const server = new Hono<AppEnv>();
 
   server.use(async (c, next) => {
@@ -112,4 +115,9 @@ export function createServer(appInfo: AppInfo) {
   });
 
   return server;
+}
+
+function toPictureSource(address: string): string {
+  const { protocol, origin } = new URL(address);
+  return protocol === "data:" ? protocol : origin;
 }

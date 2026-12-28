@@ -25,8 +25,8 @@ export type Api = typeof api;
 
 export const api = new Hono<AppEnv>()
   .get("/app", (c) => {
-    const { name, pictures, look, remembersPeople } = c.get("appInfo");
-    return c.json({ name, pictures, look, remembersPeople });
+    const { name, pictures, logo, look, remembersPeople } = c.get("appInfo");
+    return c.json({ name, pictures, logo, look, remembersPeople });
   })
   .use(async (c, next) => {
     const insider = await findInsider(c);

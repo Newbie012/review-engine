@@ -81,15 +81,19 @@ function App({ router }: AppProps) {
   return (
     <>
       <title>{app.name}</title>
-      <TabIcon look={app.look} pictures={app.pictures} />
+      <TabIcon logo={app.logo} look={app.look} pictures={app.pictures} />
       <Dashboard router={router} />
     </>
   );
 }
 
-type TabIconProps = { look: string | undefined; pictures: string | undefined };
+type TabIconProps = Record<"logo" | "look" | "pictures", string | undefined>;
 
-function TabIcon({ look, pictures }: TabIconProps) {
+function TabIcon({ logo, look, pictures }: TabIconProps) {
+  if (logo !== undefined) {
+    return <link rel="icon" href={logo} />;
+  }
+
   if (look !== "rings") {
     return <link rel="icon" href={`${pictures}/5.png`} />;
   }
