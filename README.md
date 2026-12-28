@@ -1,6 +1,6 @@
 # Review engine
 
-A GitHub App that reviews PRs with Claude. It looks for real bugs, tries to prove each one, and gives the PR a score. This is its code, for any organization.
+A GitHub App that reviews PRs. It looks for real bugs, tries to prove each one, and gives the PR a score. This is its code, for any organization.
 
 ## Read the score
 
