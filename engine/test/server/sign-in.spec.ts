@@ -172,7 +172,7 @@ describe("addresses", () => {
 
     // ASSERT
     expect(response.status).toBe(200);
-    expect(policy).toContain("img-src 'self';");
+    expect(policy).toContain("img-src 'self' https://avatars.githubusercontent.com;");
   });
 
   it.for([
@@ -187,7 +187,9 @@ describe("addresses", () => {
     const policy = response.headers.get("content-security-policy");
 
     // ASSERT
-    expect(policy).toContain(`img-src 'self' https://pictures.acme.test ${source};`);
+    expect(policy).toContain(
+      `img-src 'self' https://avatars.githubusercontent.com https://pictures.acme.test ${source};`,
+    );
   });
 
   it("should let the browser say that a form comes from this site", async ({ driver }) => {

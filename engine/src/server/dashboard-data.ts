@@ -1,8 +1,10 @@
 import type { RunMetrics } from "../review/run-metrics.ts";
 import type { Role } from "../settings/roles.ts";
-import type { SettingsFile } from "../settings/settings.ts";
+import type { Person, SettingsFile } from "../settings/settings.ts";
 
 export type Memory = { text: string; sha: string };
+
+export type Candidate = Person & { name: string | null };
 
 export type ActiveRun = {
   trigger: string;

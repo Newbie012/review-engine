@@ -59,6 +59,7 @@ export const api = new Hono<AppEnv>()
     const { github, repository } = await openRepository(c, action);
     return c.json({ isPrepared: await isPrepared(github, repository) });
   })
+  .get("/candidates", async (c) => c.json(await c.get("insider").listCandidates()))
   .post("/approvals", checkPerson, async (c) => {
     const { person, home, github } = openShared(c, "approve people");
     await home.addApproval(await findUser(github, c.req.valid("json").login), person);
@@ -73,6 +74,12 @@ export const api = new Hono<AppEnv>()
     }
 
     await home.saveRole({ approved, change, person });
+    return c.json({});
+  })
+  .put("/approvals/:id/opt-in", checkOptIn, async (c) => {
+    const { person, home, approved } = await openApproval(c);
+    const isOn = c.req.valid("json").isOptedIn;
+    await home.saveOptIn({ person: approved, isOn, changedBy: person });
     return c.json({});
   })
   .delete("/approvals/:id", async (c) => {

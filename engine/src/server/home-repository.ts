@@ -23,6 +23,8 @@ export type RoleChange =
 
 type ApprovalChange = { approved: Approval; change: RoleChange; person: Person };
 
+type OptInChange = { person: Person; isOn: boolean; changedBy: Person };
+
 type MemoryChange = { name: string; memory: Memory; person: Person };
 
 type SettingsChange = {
@@ -172,7 +174,8 @@ export class HomeRepository {
         const everyone = settings.approved ?? [];
         const others = everyone.filter(({ id }) => id !== approved.id);
         const current = everyone.find(({ id }) => id === approved.id);
-        return { ...settings, approved: [...others, { ...current, ...approved }] };
+        const added = { ...settings, approved: [...others, { ...current, ...approved }] };
+        return current === undefined ? changeOptIn(added, approved, true) : added;
       },
     });
   }
@@ -207,18 +210,11 @@ export class HomeRepository {
     });
   }
 
-  async saveOptIn(person: Person, isOn: boolean) {
+  async saveOptIn({ person, isOn, changedBy }: OptInChange) {
     await this.changeSettings({
       message: `Turn ${isOn ? "on" : "off"} automatic reviews for ${person.login}`,
-      person,
-      change: (settings) => {
-        if (isOn === isOptedIn(person, settings)) {
-          return settings;
-        }
-
-        const others = (settings.optedIn ?? []).filter(({ id }) => id !== person.id);
-        return { ...settings, optedIn: isOn ? [...others, person] : others };
-      },
+      person: changedBy,
+      change: (settings) => changeOptIn(settings, person, isOn),
     });
   }
 
@@ -276,6 +272,16 @@ export class HomeRepository {
       },
     });
   }
+}
+
+function changeOptIn(settings: SettingsFile, person: Person, isOn: boolean): SettingsFile {
+  if (isOn === isOptedIn(person, settings)) {
+    return settings;
+  }
+
+  const { login, id } = person;
+  const others = (settings.optedIn ?? []).filter((other) => other.id !== id);
+  return { ...settings, optedIn: isOn ? [...others, { login, id }] : others };
 }
 
 function changeRole(approval: Approval, { repository, role }: RoleChange): Approval {

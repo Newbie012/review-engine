@@ -11,6 +11,7 @@ import { openApp } from "./open-app.ts";
 import { type AppEnv, finishSignIn, requireInsider, signOut, startSignIn } from "./sign-in.ts";
 import { receiveWebhook } from "./webhook.ts";
 
+const PEOPLE_PICTURES = "https://avatars.githubusercontent.com";
 const SAFE_METHODS = ["GET", "HEAD"];
 
 export function createServer(appInfo: AppInfo) {
@@ -51,7 +52,7 @@ export function createServer(appInfo: AppInfo) {
       contentSecurityPolicy: {
         defaultSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", ...pictures],
+        imgSrc: ["'self'", PEOPLE_PICTURES, ...pictures],
         frameAncestors: ["'none'"],
         baseUri: ["'none'"],
       },

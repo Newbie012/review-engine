@@ -208,8 +208,8 @@ describe("a role that an admin chose", () => {
 
   it("should leave nothing behind when it's taken back", async ({ driver }) => {
     // ARRANGE
-    const { login, id, kind } = driver.createPerson({ login: "dana" });
-    const person = { login, id, kind };
+    const person = driver.createPerson({ login: "dana" });
+    const { login, id } = person;
     driver.createApproval({ login, id, role: "viewer", repositoryRoles: { [shop]: "manager" } });
 
     // ACT

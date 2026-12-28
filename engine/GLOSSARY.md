@@ -4,19 +4,20 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 
 ## People
 
-| Word            | Meaning                                                                                                                   | Don't say              |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| **Person**      | Someone with a GitHub account.                                                                                            | user                   |
-| **Admin**       | A person in `admins` in `app.json`, or with that role. Can do everything.                                                 | maintainer, owner      |
-| **Approval**    | What lets a person in who isn't an admin. An admin gives it, to the account and not to its name.                          | invitation, membership |
-| **Role**        | What a person can do in one repository: **viewer**, **developer**, **repo manager** (`manager` in the code) or **admin**. | permission, level      |
-| **Opt in**      | What a person does to get reviews of their own PRs by themselves.                                                         | auto start, subscribe  |
-| **Access**      | What GitHub lets a person do in a repository, such as `write`. The role follows from it, unless an admin chose one.       |                        |
-| **Insider**     | A person who can come in: an admin, or someone with an approval.                                                          | visitor, member        |
-| **Stranger**    | A person without an approval.                                                                                             | visitor, anyone else   |
-| **Author**      | The person who opened a PR.                                                                                               |                        |
-| **Participant** | A person who opened a PR, commented on it or reviewed it. Adding the label or merging it isn't enough.                    | commenter              |
-| **Contributor** | The author, when it's about the memory.                                                                                   |                        |
+| Word            | Meaning                                                                                                                                                     | Don't say              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| **Person**      | Someone with a GitHub account.                                                                                                                              | user                   |
+| **Admin**       | A person in `admins` in `app.json`, or with that role. Can do everything.                                                                                   | maintainer, owner      |
+| **Approval**    | What lets a person in who isn't an admin. An admin gives it, to the account and not to its name.                                                            | invitation, membership |
+| **Role**        | What a person can do in one repository: **viewer**, **developer**, **repo manager** (`manager` in the code) or **admin**.                                   | permission, level      |
+| **Opt in**      | Get reviews of your own PRs by themselves. The dashboard calls it **automatic reviews**. An approval turns it on, and the person or an admin can change it. | auto start, subscribe  |
+| **Candidate**   | A person with access to a repository that the reviewer works in, whom an admin can approve.                                                                 | collaborator           |
+| **Access**      | What GitHub lets a person do in a repository, such as `write`. The role follows from it, unless an admin chose one.                                         |                        |
+| **Insider**     | A person who can come in: an admin, or someone with an approval.                                                                                            | visitor, member        |
+| **Stranger**    | A person without an approval.                                                                                                                               | visitor, anyone else   |
+| **Author**      | The person who opened a PR.                                                                                                                                 |                        |
+| **Participant** | A person who opened a PR, commented on it or reviewed it. Adding the label or merging it isn't enough.                                                      | commenter              |
+| **Contributor** | The author, when it's about the memory.                                                                                                                     |                        |
 
 ## The reviewer
 

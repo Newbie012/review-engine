@@ -63,7 +63,12 @@ export class Browser {
 
   async select(label: string, option: string) {
     await this.press(label);
-    await this.keyboard.click(screen.getByRole("option", { name: option }));
+    await this.choose(option);
+  }
+
+  async choose(option: string) {
+    const isNamed = (_: string, element: Element) => toText(element) === option;
+    await this.keyboard.click(screen.getByRole("option", { name: isNamed }));
     await this.waitUntilQuiet();
   }
 

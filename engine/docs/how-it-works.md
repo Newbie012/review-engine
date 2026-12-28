@@ -13,7 +13,7 @@ It checks two things: the repository's own guidelines, and whether the code is r
 ## Which PRs start by themselves
 
 - With `reviewEveryPull`, every PR that isn't a draft or from a fork, also those of bots.
-- Without it, only the PRs of people who opted in. Everyone opts in only for themselves, and it counts in every repository where they are a developer or more.
+- Without it, only the PRs of people who opted in. An approval opts someone in, and they or an admin can change that. It counts in every repository where they are a developer or more. So for a trial with a few people, leave `reviewEveryPull` off and approve only them.
 
 On any other PR, an admin or a developer adds the label, tags the app or presses `Review`, which adds the label. A developer is an approved person with that [role](guide.md#who-can-do-what) or a higher one, which follows from write access unless an admin chose another.
 

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { readApp, readDashboard, readPreparation, SignedOutError } from "@/lib/api";
+import { readApp, readCandidates, readDashboard, readPreparation, SignedOutError } from "@/lib/api";
 import { shortenName } from "@/lib/format";
 
 const WHILE_REVIEWING = 10_000;
@@ -35,6 +35,10 @@ export function usePreparationQuery(repository: string) {
     queryKey: ["preparation", repository],
     queryFn: () => readPreparation(repository),
   });
+}
+
+export function useCandidatesQuery() {
+  return useQuery({ queryKey: ["candidates"], queryFn: readCandidates, staleTime: OTHERWISE });
 }
 
 export function useApp() {
