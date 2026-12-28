@@ -2,6 +2,7 @@ import type { App } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { isInAccounts } from "./accounts.ts";
 import { addReviewLabel } from "./add-review-label.ts";
+import { CommentReactions } from "./comment-reactions.ts";
 import { HomeRepository } from "./home-repository.ts";
 import { isAllowed } from "./is-allowed.ts";
 import { writeLog } from "./log.ts";
@@ -68,24 +69,28 @@ export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
     return false;
   }
 
+  const reactions =
+    event.action === "created" && event.comment !== undefined
+      ? new CommentReactions({
+          github,
+          comment: { owner: owner.login, repo: name, comment_id: event.comment.id },
+          isInThread: event.issue === undefined,
+        })
+      : undefined;
+
   if (since !== undefined) {
-    const started = { trigger: kind === "label" ? "review" : kind, repository: line.repository };
+    const isHandled =
+      reactions === undefined
+        ? await home.hasRun({
+            trigger: kind === "label" ? "review" : kind,
+            repository: line.repository,
+            number,
+            since,
+          })
+        : await reactions.hasOneBy(`${appInfo.name}[bot]`);
 
-    if (await home.hasRun({ ...started, number, since })) {
+    if (isHandled) {
       return false;
-    }
-  }
-
-  if (event.action === "created" && event.comment !== undefined) {
-    const comment = { owner: owner.login, repo: name, comment_id: event.comment.id };
-
-    if (event.issue === undefined) {
-      await github.rest.reactions.createForPullRequestReviewComment({
-        ...comment,
-        content: "eyes",
-      });
-    } else {
-      await github.rest.reactions.createForIssueComment({ ...comment, content: "eyes" });
     }
   }
 
@@ -104,6 +109,7 @@ export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
     });
   }
 
+  await reactions?.addEyes();
   writeLog({ ...line, outcome: "started" });
   return true;
 }

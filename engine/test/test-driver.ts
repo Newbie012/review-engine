@@ -617,6 +617,14 @@ export class TestDriver {
     this.state.eventsFailure = failure;
   }
 
+  setStartBroken(isBroken: boolean) {
+    this.state.isStartBroken = isBroken;
+  }
+
+  addReaction({ comment, by }: { comment: CommentTestModel; by: PersonTestModel }) {
+    this.state.reactionsByPeople.push({ commentId: comment.id, login: by.login });
+  }
+
   listEventRequests(): string[] {
     return this.state.deliveryRequests.splice(0);
   }

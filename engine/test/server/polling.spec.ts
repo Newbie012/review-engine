@@ -128,6 +128,63 @@ describe("polling", () => {
     expect(driver.listRuns()).toHaveLength(1);
   });
 
+  it("should answer both comments that it finds together", async ({ driver }) => {
+    // ARRANGE
+    const pull = driver.createPull({ labeledBy: driver.admin });
+    driver.usePolling({ minutesAgo: 1 });
+    const comments = [
+      await driver.commentOnPull({ pull, by: driver.admin, text: "@review-owl why?" }),
+      await driver.commentOnPull({ pull, by: driver.admin, text: "@review-owl and this?" }),
+    ];
+
+    // ACT
+    await driver.pollEvents();
+
+    // ASSERT
+    expect(comments.map(({ reactions }) => reactions)).toEqual([["eyes"], ["eyes"]]);
+    expect(driver.listRuns()).toHaveLength(2);
+  });
+
+  it.for(["comment", "thread"])(
+    "should answer once in a %s, also after a restart",
+    async (place, { driver }) => {
+      // ARRANGE
+      const pull = driver.createPull({ labeledBy: driver.admin });
+      const action = { pull, by: driver.admin, text: "@review-owl why?" };
+      driver.usePolling({ minutesAgo: 1 });
+      const comment =
+        place === "comment"
+          ? await driver.commentOnPull(action)
+          : await driver.replyToComment({ ...action, to: undefined });
+      driver.addReaction({ comment, by: driver.admin });
+      await driver.pollEvents();
+
+      // ACT
+      await driver.restartServer();
+      await driver.pollEvents();
+
+      // ASSERT
+      expect(comment.reactions).toEqual(["eyes"]);
+      expect(driver.listRuns()).toHaveLength(1);
+    },
+  );
+
+  it("should try a comment again when its run didn't start", async ({ driver }) => {
+    // ARRANGE
+    const pull = driver.createPull({ labeledBy: driver.admin });
+    driver.usePolling({ minutesAgo: 1 });
+    await driver.commentOnPull({ pull, by: driver.admin, text: "@review-owl why?" });
+    driver.setStartBroken(true);
+    await driver.pollEvents();
+    driver.setStartBroken(false);
+
+    // ACT
+    await driver.pollEvents();
+
+    // ASSERT
+    expect(driver.listRuns()).toHaveLength(1);
+  });
+
   it("should open only events that can start something", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull({ labeledBy: driver.admin });

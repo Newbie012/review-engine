@@ -99,6 +99,8 @@ export class GitHubState {
   readonly deliveries: DeliveryState[] = [];
   readonly runTimes = new Map<string, string>();
   readonly deliveryRequests: string[] = [];
+  readonly reactionsByPeople: { commentId: number; login: string }[] = [];
+  isStartBroken = false;
   eventsFailure: { status: number; headers: Record<string, string> } | undefined;
   personOnGitHub: PersonTestModel | undefined;
   isStuck = false;
@@ -341,6 +343,10 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
       return c.json({ message: `No workflow for ${ref}` }, 422);
     }
 
+    if (state.isStartBroken) {
+      return c.json({ message: "Actions is down" }, 422);
+    }
+
     const id = state.createId();
     const address = `https://github.com/${app.home}/actions/runs/${id}`;
     state.runTimes.set(address, new Date().toISOString());
@@ -435,8 +441,15 @@ function addCommentRoutes(github: Hono, state: GitHubState) {
   for (const kind of ["issues", "pulls"]) {
     github.post(`${REPOSITORY}/${kind}/comments/:id/reactions`, async (c) => {
       const { content } = await c.req.json<{ content: string }>();
-      getComment(state, c).reactions.push(content);
+      getCommentOfKind(state, c, kind).reactions.push(content);
       return c.json({});
+    });
+
+    github.get(`${REPOSITORY}/${kind}/comments/:id/reactions`, (c) => {
+      const { id, reactions } = getCommentOfKind(state, c, kind);
+      const own = reactions.map((content) => ({ content, user: { login: app.bot } }));
+      const others = state.reactionsByPeople.filter(({ commentId }) => commentId === id);
+      return c.json([...others.map(({ login }) => ({ content: "eyes", user: { login } })), ...own]);
     });
   }
 
@@ -550,6 +563,16 @@ function getReviewer(state: GitHubState): PersonTestModel {
   }
 
   return reviewer;
+}
+
+function getCommentOfKind(state: GitHubState, c: Context, kind: string) {
+  const comment = getComment(state, c);
+
+  if ("line" in comment !== (kind === "pulls")) {
+    throw new Error(`There is no such comment in ${kind}.`);
+  }
+
+  return comment;
 }
 
 function getComment(state: GitHubState, c: Context): CommentTestModel {
