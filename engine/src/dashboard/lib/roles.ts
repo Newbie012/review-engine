@@ -12,7 +12,7 @@ export function useCan() {
   };
 }
 
-export function useCanOpenHome(): boolean {
+function useCanOpenHome(): boolean {
   const { home } = useDashboard();
   return useCan()("see reviews", home);
 }

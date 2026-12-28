@@ -1,6 +1,6 @@
 import type { App, Octokit } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
-import { MEMORY, METRICS, PREPARE, SETTINGS, toMemoryPath } from "../settings/paths.ts";
+import { MEMORY, METRICS, SETTINGS, toMemoryPath } from "../settings/paths.ts";
 import { isOptedIn } from "../settings/people.ts";
 import type { RepositoryRole, Role } from "../settings/roles.ts";
 import type { Approval, Person, Settings, SettingsFile } from "../settings/settings.ts";
@@ -13,7 +13,7 @@ type TreeObject = {
 };
 
 type TreesResponse = {
-  repository: Record<"settings" | "metrics" | "memory" | "prepare", TreeObject | null>;
+  repository: Record<"settings" | "metrics" | "memory", TreeObject | null>;
 };
 
 type RepositoryChange = { repository: string; changes: Partial<Settings>; person: Person };
@@ -76,7 +76,6 @@ export class HomeRepository {
           settings: object(expression: "HEAD:${SETTINGS}") { ${selectFiles(0)} }
           metrics: object(expression: "HEAD:${METRICS}") { ${selectFiles(4)} }
           memory: object(expression: "HEAD:${MEMORY}") { ${selectFiles(2)} }
-          prepare: object(expression: "HEAD:${PREPARE}") { ${selectFiles(3)} }
         }
       }`,
       this.name,
@@ -97,7 +96,6 @@ export class HomeRepository {
           return [path.replace(/\.md$/, ""), { text, sha: oid }];
         }),
       ),
-      prepared: listFiles(repository.prepare, "").map(({ path }) => path.replace(/\/[^/]+$/, "")),
     };
   }
 

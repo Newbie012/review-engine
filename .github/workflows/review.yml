@@ -149,7 +149,6 @@ jobs:
             /memory/${{ env.REPOSITORY }}.md
             /memory/contributors/${{ needs.start.outputs.author }}.md
             /memory/organization.md
-            /prepare/${{ env.REPOSITORY }}/
             /settings.json
       - *get-engine
       - *place-engine
@@ -188,7 +187,9 @@ jobs:
           git remote add origin "https://github.com/$REPOSITORY"
 
       - name: Find the steps that prepare this repository
-        run: cp -r "prepare/$REPOSITORY" prepare/current || echo "This repository has none."
+        run: |
+          mkdir -p prepare
+          cp -r base/.github/prepare-review prepare/current || echo "This repository has none."
       - name: Prepare the PR's code
         id: prepare
         if: needs.start.outputs.mode != 'learn' && steps.answer.outputs.is-answered != 'true' && hashFiles('prepare/current/action.yml') != ''

@@ -28,7 +28,6 @@ export type HomeData = {
   settings: SettingsFile;
   runs: PastRun[];
   memories: Record<string, Memory>;
-  prepared: string[];
 };
 
 export type DashboardData = HomeData & {
@@ -39,6 +38,7 @@ export type DashboardData = HomeData & {
   isOptedIn: boolean;
   roles: Record<string, Role>;
   repositories: string[];
+  prepared: string[];
   openPulls: OpenPull[];
   activeRuns: ActiveRun[];
 };

@@ -561,8 +561,8 @@ export class TestDriver {
 
   createPreparation(overrides?: Partial<PreparationTestModel>): PreparationTestModel {
     const preparation = generatePreparationTestModel(overrides);
-    const { name } = this.getRepository(preparation.repository);
-    this.state.homeFiles.set(`prepare/${name}/action.yml`, preparation.steps);
+    const { files } = this.getRepository(preparation.repository);
+    files[".github/prepare-review/action.yml"] = preparation.steps;
     return preparation;
   }
 
