@@ -1,38 +1,33 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import { App, Octokit, RequestError } from "octokit";
+import { RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { addReviewLabel } from "./add-review-label.ts";
 import { api } from "./api.ts";
+import { findEventSource } from "./event-source.ts";
 import { writeRequestLog } from "./log.ts";
+import { openApp } from "./open-app.ts";
 import { type AppEnv, finishSignIn, requireInsider, signOut, startSignIn } from "./sign-in.ts";
 import { receiveWebhook } from "./webhook.ts";
 
 const SAFE_METHODS = ["GET", "HEAD"];
-
-const GitHub = Octokit.defaults({ throttle: { enabled: false } });
 
 export function createServer(appInfo: AppInfo) {
   const pictures = appInfo.pictures === undefined ? [] : [new URL(appInfo.pictures).origin];
   const server = new Hono<AppEnv>();
 
   server.use(async (c, next) => {
-    const app = new App({
-      Octokit: GitHub,
-      appId: c.env.APP_ID,
-      privateKey: c.env.APP_PRIVATE_KEY,
-      webhooks: { secret: c.env.WEBHOOK_SECRET },
-      oauth: { clientId: c.env.APP_CLIENT_ID, clientSecret: c.env.APP_CLIENT_SECRET },
-    });
-
-    c.set("app", app);
+    c.set("app", openApp(c.env));
     c.set("appInfo", appInfo);
     await next();
   });
 
   server.get("/health", (c) => c.text("It runs."));
-  server.post("/", (c) => receiveWebhook({ app: c.get("app"), appInfo, request: c.req.raw }));
+
+  if (findEventSource(appInfo) === "webhook") {
+    server.post("/", (c) => receiveWebhook({ app: c.get("app"), appInfo, request: c.req.raw }));
+  }
 
   server.use(async (c, next) => {
     return new URL(c.req.url).host === new URL(appInfo.site).host ? next() : c.notFound();

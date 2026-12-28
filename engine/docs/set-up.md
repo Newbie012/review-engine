@@ -2,7 +2,7 @@
 
 Each organization has its own home repository, its own app on GitHub and its own server. The home is a copy of this repository, or [a home without the code](#a-home-without-the-code). Keep it private when it reviews a private repository: its logs, its memory and its metrics show code from there.
 
-Reviews always run on GitHub Actions, in the home. The server only needs a place that GitHub and your people can reach. It runs on Node, for example with Docker, or on Cloudflare.
+Reviews always run on GitHub Actions, in the home. The server only needs a place that your people can reach, and GitHub too, unless you use [polling](#when-github-cant-reach-the-server). It runs on Node, for example with Docker, or on Cloudflare.
 
 1. **Copy this repository** into the organization. Delete `memory/`, `metrics/` and `METRICS.md`, and change [`app.json`](#appjson) and `settings.json`.
 2. **Create the app.** Sign in with `gh auth login`, then run `pnpm -C engine install` and `pnpm run setup`. It opens a page on `localhost:4870` that creates the app on GitHub. When it stops halfway, run it again: it goes on with the same app. To use the page from another device, put a tunnel in front of it and set `SETUP_URL` to the tunnel's address.
@@ -17,6 +17,7 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
 - `site`: the public address of the server, for the dashboard and the buttons.
 - `admins`: who can do everything, in every repository.
 - `accounts`: other organizations or people on GitHub whose repositories it reviews too, such as `["octocat"]`. The owner of `home` is always one. It ignores every other account. The app has to be public on GitHub for this, under Advanced in its settings, so that it can be installed there.
+- `events`: how the server hears from GitHub. With `webhook`, GitHub calls the server. With [`polling`](#when-github-cant-reach-the-server), the server asks GitHub, which only works on Node. Without it, it's `webhook`.
 - `look`: write `rings` for a plain ring with the score and its words, and words for the rest. Leave it out to use pictures of your own.
 - `pictures`: the address of a folder with the pictures for comments on GitHub. With `rings`, you can leave it out.
   - Without an address, comments load the rings from the repository that has the engine, in the version that wrote the comment. That works when everyone who reads the PRs can also open that repository. Emails show the words without the pictures.
@@ -35,13 +36,21 @@ docker build -t reviewer engine
 docker run -p 3000:3000 -v ./app.json:/app/app.json:ro --env-file secrets.env reviewer
 ```
 
-Put something in front of it that adds HTTPS and keeps the host of `site`, because the pages answer no other host. GitHub has to reach it too, or no review starts.
+Put something in front of it that adds HTTPS and keeps the host of `site`, because the pages answer no other host. GitHub has to reach it too, unless you use [polling](#when-github-cant-reach-the-server).
 
 For a health check, use `/health`, which answers on every host. The image also runs without root and with a read-only disk.
 
 To run it without Docker, build the pages with `pnpm -C engine install` and `pnpm -C engine build`, and run `node --env-file=secrets.env engine/src/server/node.ts`.
 
 The server needs the secrets each time it starts, so keep `secrets.env` with it, or put them where you keep other secrets.
+
+### When GitHub can't reach the server
+
+Write `"events": "polling"` in `app.json`. Then the server asks GitHub every 10 seconds what happened, so it can stay on a private network. It only has to reach `api.github.com`, and `github.com` when people sign in.
+
+- **Keep the webhook on** in the app's settings, with an address that belongs to you, such as the one in `site`. GitHub can't reach it, but keeps each event for the server.
+- **Run one copy of the server**, and stop the old one before a new one starts. Two copies can start the same review twice.
+- **After a restart** it catches up on the last hour, which can take a few minutes with many comments. When it was down for longer, take the label off and add it again on the PRs it missed.
 
 ## The server on Cloudflare
 

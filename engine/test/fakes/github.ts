@@ -40,6 +40,10 @@ type PullState = {
 
 export type WebhookEvent = { name: string; event: object };
 
+type DeliveryState = WebhookEvent & { id: string; deliveredAt: string };
+
+type NewDelivery = WebhookEvent & { minutesAgo: number };
+
 type FileChange = {
   message: string;
   content: string;
@@ -92,6 +96,12 @@ export class GitHubState {
   readonly homeFiles = new Map<string, string>();
   readonly commits: CommitTestModel[] = [];
   readonly events: WebhookEvent[] = [];
+  readonly deliveries: DeliveryState[] = [];
+  readonly runTimes = new Map<string, string>();
+  readonly deliveryRequests: string[] = [];
+  readonly reactionsByPeople: { commentId: number; login: string }[] = [];
+  isStartBroken = false;
+  eventsFailure: { status: number; headers: Record<string, string> } | undefined;
   personOnGitHub: PersonTestModel | undefined;
   isStuck = false;
   readonly suspendedAccounts: string[] = [];
@@ -103,6 +113,12 @@ export class GitHubState {
   createId(): number {
     this.lastId += 1;
     return this.lastId;
+  }
+
+  addDelivery({ name, event, minutesAgo }: NewDelivery) {
+    const id = `38621996381865${String(this.createId()).padStart(5, "0")}`;
+    const deliveredAt = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    this.deliveries.push({ id, name, event, deliveredAt });
   }
 
   listAccounts(): string[] {
@@ -143,6 +159,7 @@ export class GitHubState {
 export function createFakeGitHub(state: GitHubState): Hono {
   const github = new Hono();
   addAccountRoutes(github, state);
+  addDeliveryRoutes(github, state);
   addHomeRoutes(github, state);
   addPullRoutes(github, state);
   addCommentRoutes(github, state);
@@ -226,6 +243,41 @@ function addAccountRoutes(github: Hono, state: GitHubState) {
   });
 }
 
+function addDeliveryRoutes(github: Hono, state: GitHubState) {
+  const size = 2;
+
+  github.get("/app/hook/deliveries", (c) => {
+    state.deliveryRequests.push(c.req.path);
+
+    if (state.eventsFailure !== undefined) {
+      const { status, headers } = state.eventsFailure;
+      return Response.json({ message: "Slow down" }, { status, headers });
+    }
+
+    const start = Number(c.req.query("cursor") ?? 0);
+    const newest = state.deliveries.toReversed();
+
+    const items = newest.slice(start, start + size).map(({ id, name, event, deliveredAt }) => {
+      const action = "action" in event ? event.action : null;
+      return `{"id":${id},"delivered_at":"${deliveredAt}","event":"${name}","action":"${action}"}`;
+    });
+
+    if (start + size < newest.length) {
+      const next = `https://api.github.com/app/hook/deliveries?cursor=${start + size}`;
+      c.header("link", `<${next}>; rel="next"`);
+    }
+
+    c.header("content-type", "application/json");
+    return c.body(`[${items.join(",")}]`);
+  });
+
+  github.get("/app/hook/deliveries/:id", (c) => {
+    state.deliveryRequests.push(c.req.path);
+    const delivery = state.deliveries.find(({ id }) => id === c.req.param("id"));
+    return delivery ? c.json({ request: { payload: delivery.event } }) : toNotFound(c);
+  });
+}
+
 function addHomeRoutes(github: Hono, state: GitHubState) {
   const files = new HomeFiles(state);
 
@@ -272,13 +324,16 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
   });
 
   github.get(`${REPOSITORY}/actions/workflows/review.yml/runs`, (c) => {
-    const runs = state.runs.toReversed().map(({ trigger, pull, status, address }) => ({
+    const since = c.req.query("created")?.replace(">=", "") ?? "";
+    const recent = state.runs.filter((run) => (state.runTimes.get(run.address) ?? "") >= since);
+
+    const runs = recent.toReversed().map(({ trigger, pull, status, address }) => ({
       display_title: `${trigger} ${pull.repository}#${pull.number}`,
       status,
       html_url: address,
     }));
 
-    return c.json({ workflow_runs: runs });
+    return c.json({ total_count: runs.length, workflow_runs: runs });
   });
 
   github.post(`${REPOSITORY}/actions/workflows/review.yml/dispatches`, async (c) => {
@@ -288,7 +343,13 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
       return c.json({ message: `No workflow for ${ref}` }, 422);
     }
 
+    if (state.isStartBroken) {
+      return c.json({ message: "Actions is down" }, 422);
+    }
+
     const id = state.createId();
+    const address = `https://github.com/${app.home}/actions/runs/${id}`;
+    state.runTimes.set(address, new Date().toISOString());
 
     state.runs.push({
       trigger: inputs.trigger ?? "",
@@ -300,7 +361,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
       startedBy: inputs["started-by"] ?? "",
       earlierTries: Number(inputs["earlier-tries"] ?? "0"),
       status: "queued",
-      address: `https://github.com/${app.home}/actions/runs/${id}`,
+      address,
     });
 
     return c.json({ workflow_run_id: id });
@@ -380,8 +441,15 @@ function addCommentRoutes(github: Hono, state: GitHubState) {
   for (const kind of ["issues", "pulls"]) {
     github.post(`${REPOSITORY}/${kind}/comments/:id/reactions`, async (c) => {
       const { content } = await c.req.json<{ content: string }>();
-      getComment(state, c).reactions.push(content);
+      getCommentOfKind(state, c, kind).reactions.push(content);
       return c.json({});
+    });
+
+    github.get(`${REPOSITORY}/${kind}/comments/:id/reactions`, (c) => {
+      const { id, reactions } = getCommentOfKind(state, c, kind);
+      const own = reactions.map((content) => ({ content, user: { login: app.bot } }));
+      const others = state.reactionsByPeople.filter(({ commentId }) => commentId === id);
+      return c.json([...others.map(({ login }) => ({ content: "eyes", user: { login } })), ...own]);
     });
   }
 
@@ -495,6 +563,16 @@ function getReviewer(state: GitHubState): PersonTestModel {
   }
 
   return reviewer;
+}
+
+function getCommentOfKind(state: GitHubState, c: Context, kind: string) {
+  const comment = getComment(state, c);
+
+  if ("line" in comment !== (kind === "pulls")) {
+    throw new Error(`There is no such comment in ${kind}.`);
+  }
+
+  return comment;
 }
 
 function getComment(state: GitHubState, c: Context): CommentTestModel {

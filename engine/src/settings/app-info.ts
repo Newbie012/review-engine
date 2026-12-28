@@ -5,6 +5,7 @@ export type AppInfo = {
   admins: string[];
   accounts?: string[];
   pictures?: string;
+  events?: string;
   look?: string;
   remembersPeople?: boolean;
 };

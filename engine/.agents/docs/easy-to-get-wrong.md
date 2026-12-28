@@ -49,6 +49,8 @@ These look like mistakes, but are on purpose:
 
 - `accounts` in `app.json` lets one home review repositories of several owners, so a name without its owner can mean two of them. The server opens the home and the reviewed repository each with its own access. Try the same name twice, an owner that isn't listed, and one that suspended the app.
 - Cloudflare does things that the Node server doesn't, such as `cache-control` on the pages. After a change to pages, headers, start or stop, compare `wrangler dev` with `server/node.ts`, and stop the Node server with idle and busy connections open.
+- The ids of GitHub's webhook deliveries are longer than a number in JavaScript can hold, so `server/event-poller.ts` reads them as text. A rounded id gives a 404.
+- With `polling`, the server remembers what it handled only until it stops. After that, a comment with a reaction by the reviewer counts as handled, so the 👀 comes after the start of the run. For the rest, `hasRun` in `server/home-repository.ts` finds the run by its title, so it breaks when `run-name` in the workflow changes.
 - `{}` is a valid change of settings, and removes all settings of a repository. Hono's `validator("json")` passes `{}` on when a request isn't sent as JSON, so a route that reads a body must use `checkBody` in `server/api.ts`. Try another content type.
 - A change to `settings.json` that changes nothing still succeeds. Check that an API route that removes something refuses when it isn't there.
 - A home's `settings.json` can miss any setting, so read one with `findSettings`.
