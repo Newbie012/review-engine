@@ -256,6 +256,10 @@ export class WorkflowRunner {
     const outputFile = path.join(this.dir, "output");
     writeFileSync(outputFile, "");
 
+    const { engineAddress } = this.state;
+    const source: Record<string, string> =
+      engineAddress === null ? {} : { ENGINE_ADDRESS: engineAddress };
+
     const child = spawn(process.execPath, [script], {
       cwd: this.checkout,
       stdio: "ignore",
@@ -271,6 +275,7 @@ export class WorkflowRunner {
         REPOSITORY: run.pull.repository,
         PR_NUMBER: String(run.pull.number),
         APP_SLUG: app.name,
+        ...source,
         ...env,
       }),
     });

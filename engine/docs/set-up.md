@@ -87,6 +87,47 @@ It shows what changes and asks before it opens a PR in that repository. Settings
 
 The workflows and the reviews change with the merge. The server changes when you deploy it.
 
+## A home without the code
+
+A home can also use the workflows of a public repository that has the engine, at one fixed version. Then it only has its own files, and an update changes that version. `.github/workflows/review.yml` in the home is only this, with the commit in place of `VERSION`:
+
+```yaml
+name: Review
+run-name: ${{ inputs.trigger }} ${{ inputs.owner }}/${{ inputs.repository }}#${{ inputs.number }}
+on:
+  workflow_dispatch:
+    inputs:
+      owner: { required: true }
+      repository: { required: true }
+      number: { required: true }
+      trigger: { required: true }
+      commented-at: { default: "" }
+      started-by: { default: "" }
+      earlier-tries: { default: "0" }
+permissions:
+  actions: write
+  contents: write
+jobs:
+  review:
+    uses: owner/name/.github/workflows/review.yml@VERSION
+    with:
+      owner: ${{ inputs.owner }}
+      repository: ${{ inputs.repository }}
+      number: ${{ inputs.number }}
+      trigger: ${{ inputs.trigger }}
+      commented-at: ${{ inputs.commented-at }}
+      started-by: ${{ inputs.started-by }}
+      earlier-tries: ${{ inputs.earlier-tries }}
+    secrets:
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+`metrics.yml` can call its counterpart in the same way, with `contents: write`. To deploy the server, get `engine/` in the same version first.
+
+Always write a full commit, not a branch. The code at that commit gets the home's secrets, so read what changed before you choose another one.
+
 ## Move an app to another server
 
 1. **Make new secrets** in the app's settings on GitHub, because Cloudflare doesn't show the old ones again: a private key, a client secret and a webhook secret. `APP_ID` and `APP_CLIENT_ID` stay the same.
