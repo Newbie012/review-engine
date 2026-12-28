@@ -1,0 +1,25 @@
+{
+  "$schema": "engine/node_modules/wrangler/config-schema.json",
+  "name": "reviewer",
+  "main": "cloudflare.ts",
+  "compatibility_date": "2026-12-26",
+  "build": { "command": "pnpm -C engine build", "watch_dir": "engine/src/dashboard" },
+  "assets": {
+    "directory": "./engine/src/dashboard/dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "single-page-application",
+  },
+  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "secrets": {
+    "required": [
+      "APP_ID",
+      "APP_PRIVATE_KEY",
+      "WEBHOOK_SECRET",
+      "APP_CLIENT_ID",
+      "APP_CLIENT_SECRET",
+    ],
+  },
+  "workers_dev": true,
+  "routes": [{ "pattern": "reviewer.example.com", "custom_domain": true }],
+}

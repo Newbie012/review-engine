@@ -1,0 +1,286 @@
+name: Review
+run-name: ${{ inputs.trigger }} ${{ inputs.owner }}/${{ inputs.repository }}#${{ inputs.number }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      owner:
+        required: true
+      repository:
+        required: true
+      number:
+        required: true
+      trigger:
+        type: choice
+        options: [review, again, reply, learn]
+        required: true
+      commented-at:
+        default: ""
+      started-by:
+        default: ""
+      earlier-tries:
+        default: "0"
+
+permissions:
+  contents: read
+
+env:
+  REPOSITORY: ${{ inputs.owner }}/${{ inputs.repository }}
+  PR_NUMBER: ${{ inputs.number }}
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.start.outputs.mode }}
+      head-sha: ${{ steps.start.outputs.head-sha }}
+      title: ${{ steps.start.outputs.title }}
+      author: ${{ steps.start.outputs.author }}
+      opened-at: ${{ steps.start.outputs.opened-at }}
+      is-fork: ${{ steps.start.outputs.is-fork }}
+      tone: ${{ steps.start.outputs.tone }}
+      people: ${{ steps.start.outputs.people }}
+      memory-parts: ${{ steps.start.outputs.memory-parts }}
+      read-at: ${{ steps.start.outputs.read-at }}
+      schema: ${{ steps.start.outputs.schema }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ inputs.owner }}
+          repositories: ${{ inputs.repository }}
+          permission-contents: read
+          permission-issues: write
+          permission-metadata: read
+          permission-pull-requests: write
+          permission-statuses: write
+      - id: start
+        run: node engine/src/review/start.ts
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TRIGGER: ${{ inputs.trigger }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+
+  review:
+    needs: start
+    if: needs.start.outputs.is-fork == 'false' && contains(fromJSON('["review", "reply", "learn"]'), needs.start.outputs.mode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    concurrency:
+      group: ${{ inputs.owner }}/${{ inputs.repository }}#${{ inputs.number }}
+      cancel-in-progress: ${{ needs.start.outputs.mode == 'review' }}
+    outputs:
+      result: ${{ steps.result.outputs.result }}
+      is-answered: ${{ steps.answer.outputs.is-answered }}
+      usage: ${{ steps.usage.outputs.usage }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app.json
+            /engine/actions/
+            /engine/src/review/
+            /engine/src/settings/
+            /memory/${{ env.REPOSITORY }}.md
+            /memory/contributors/${{ needs.start.outputs.author }}.md
+            /memory/organization.md
+            /prepare/${{ env.REPOSITORY }}/
+            /settings.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Let Claude run commands in a sandbox
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends bubblewrap socat
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-pid --ro-bind / / --proc /proc true
+
+      - id: pull
+        uses: ./engine/actions/read-pull
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ inputs.owner }}
+          repository: ${{ inputs.repository }}
+          number: ${{ inputs.number }}
+          head-sha: ${{ needs.start.outputs.head-sha }}
+          read-at: ${{ needs.start.outputs.read-at }}
+      - name: See if a review that just ended already read the comment
+        id: answer
+        if: needs.start.outputs.mode == 'reply'
+        run: node engine/src/review/find-answer.ts
+        env:
+          APP_SLUG: ${{ steps.pull.outputs.app-slug }}
+          COMMENTED_AT: ${{ inputs.commented-at }}
+          GH_TOKEN: ${{ steps.pull.outputs.token }}
+      - name: Take out what belongs to other repositories, also from git
+        run: |
+          rm -rf .git settings.json
+          git init --quiet
+          git remote add origin "https://github.com/$REPOSITORY"
+
+      - name: Find the steps that prepare this repository
+        run: cp -r "prepare/$REPOSITORY" prepare/current || echo "This repository has none."
+      - name: Prepare the PR's code
+        id: prepare
+        if: needs.start.outputs.mode != 'learn' && steps.answer.outputs.is-answered != 'true' && hashFiles('prepare/current/action.yml') != ''
+        continue-on-error: true
+        uses: ./prepare/current
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.claude/projects
+          key: ${{ env.REPOSITORY }}-${{ env.PR_NUMBER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ env.REPOSITORY }}-${{ env.PR_NUMBER }}-
+      - name: Find the session of the last review
+        id: session
+        if: inputs.earlier-tries == '0'
+        run: |
+          find ~/.claude/projects -maxdepth 2 -name "*.jsonl" -printf "%T@ %f\n" 2>/dev/null |
+            sort -rn | sed -nE '1s/^[^ ]+ (.+)\.jsonl$/resume=--resume \1/p' >> "$GITHUB_OUTPUT"
+
+      - id: claude
+        if: steps.answer.outputs.is-answered != 'true'
+        timeout-minutes: 40
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env:
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ steps.pull.outputs.token }}
+          allowed_bots: ${{ github.actor }}
+          prompt: |
+            Follow engine/src/review/instructions.md for ${{ env.REPOSITORY }}#${{ env.PR_NUMBER }}.
+            Mode: ${{ needs.start.outputs.mode }}. Head commit: ${{ needs.start.outputs.head-sha }}.
+            Preparing the PR's code: ${{ steps.prepare.outcome }}.
+            Your memory: memory/organization.md, memory/${{ env.REPOSITORY }}.md and memory/contributors/${{ needs.start.outputs.author }}.md.
+            Your own earlier comments are by `${{ steps.pull.outputs.app-slug }}[bot]`.
+            People who decide: ${{ needs.start.outputs.people }}.
+            Your tone: ${{ needs.start.outputs.tone }}
+            Parts of the memory that you may change: ${{ needs.start.outputs.memory-parts }}.
+          claude_args: |
+            --model claude-opus-5-6
+            --allowedTools Bash,Read,Grep,Glob,Write,Edit
+            --json-schema '${{ needs.start.outputs.schema }}'
+            ${{ steps.session.outputs.resume }}
+
+      - name: Write addresses in a way that GitHub doesn't take for a secret, or it drops the result
+        id: result
+        if: steps.claude.outputs.structured_output != ''
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+        run: echo "result=$(jq -c . <<< "$RESULT" | sed 's#://#:\\/\\/#g')" >> "$GITHUB_OUTPUT"
+      - name: Read what the review used
+        id: usage
+        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          jq -r '[.[] | select(.type == "result")] | last | values | {
+            seconds: (.duration_ms / 1000 | round),
+            turns: .num_turns,
+            cost: .total_cost_usd,
+            inputTokens: ([.modelUsage[] | .inputTokens + .cacheReadInputTokens + .cacheCreationInputTokens] | add),
+            outputTokens: ([.modelUsage[] | .outputTokens] | add),
+            models: (.modelUsage | keys)
+          } | "usage=\(tojson)"' "$EXECUTION_FILE" >> "$GITHUB_OUTPUT"
+
+  fork:
+    needs: start
+    if: needs.start.outputs.is-fork == 'true' && needs.start.outputs.mode == 'review'
+    concurrency:
+      group: ${{ inputs.owner }}/${{ inputs.repository }}#${{ inputs.number }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/review-fork.yml
+    with:
+      owner: ${{ inputs.owner }}
+      repository: ${{ inputs.repository }}
+      number: ${{ inputs.number }}
+      author: ${{ needs.start.outputs.author }}
+      head-sha: ${{ needs.start.outputs.head-sha }}
+      tone: ${{ needs.start.outputs.tone }}
+      people: ${{ needs.start.outputs.people }}
+      read-at: ${{ needs.start.outputs.read-at }}
+    secrets:
+      APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  send:
+    needs: [start, review, fork]
+    if: ${{ !cancelled() && needs.start.result == 'success' && needs.review.result != 'cancelled' && needs.fork.result != 'cancelled' && needs.review.outputs.is-answered != 'true' && !contains(fromJSON('["skip", "paused"]'), needs.start.outputs.mode) }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: write
+    env:
+      MODE: ${{ needs.start.outputs.mode }}
+      RESULT: ${{ needs.review.outputs.result || needs.fork.outputs.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - id: token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ inputs.owner }}
+          repositories: ${{ inputs.repository }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+          permission-statuses: write
+      - if: env.MODE == 'review' || env.MODE == 'reply'
+        id: send
+        run: node engine/src/review/send.ts
+        env:
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          HEAD_SHA: ${{ needs.start.outputs.head-sha }}
+          READ_AT: ${{ needs.start.outputs.read-at }}
+      - if: env.MODE == 'learn'
+        id: save-memory
+        run: node engine/src/review/save-memory.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ needs.start.outputs.author }}
+          EARLIER_TRIES: ${{ inputs.earlier-tries }}
+          MEMORY_PARTS: ${{ needs.start.outputs.memory-parts }}
+          STARTED_BY: ${{ inputs.started-by }}
+      - name: Find the version of the engine
+        id: engine
+        if: ${{ !cancelled() }}
+        run: echo "hash=$(git rev-parse HEAD:engine)" >> "$GITHUB_OUTPUT"
+      - if: ${{ !cancelled() }}
+        run: node engine/src/review/save-metrics.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ needs.start.outputs.author }}
+          ENGINE: ${{ steps.engine.outputs.hash }}
+          FINDINGS: ${{ steps.send.outputs.findings }}
+          HEAD_SHA: ${{ needs.start.outputs.head-sha }}
+          JOB_STATUS: ${{ job.status }}
+          LEARNS_AGAIN: ${{ steps.save-memory.outputs.learns-again }}
+          OPENED_AT: ${{ needs.start.outputs.opened-at }}
+          SCORE: ${{ steps.send.outputs.score }}
+          STARTED_AT: ${{ needs.start.outputs.read-at }}
+          STARTED_BY: ${{ inputs.started-by }}
+          TITLE: ${{ needs.start.outputs.title }}
+          TRIGGER: ${{ inputs.trigger }}
+          USAGE: ${{ needs.review.outputs.usage || needs.fork.outputs.usage }}

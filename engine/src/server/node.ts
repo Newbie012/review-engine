@@ -1,0 +1,53 @@
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { APP_INFO } from "../settings/paths.ts";
+import { createServer } from "./server.ts";
+
+const SECRETS = [
+  "APP_ID",
+  "APP_PRIVATE_KEY",
+  "WEBHOOK_SECRET",
+  "APP_CLIENT_ID",
+  "APP_CLIENT_SECRET",
+];
+
+const FOREVER = "public, max-age=31536000, immutable";
+const TIME_TO_FINISH = 3000;
+
+const missing = SECRETS.filter((name) => !process.env[name]);
+
+if (missing.length > 0) {
+  throw new Error(`Set these first: ${missing.join(", ")}.`);
+}
+
+const pages = path.join(import.meta.dirname, "../dashboard/dist");
+
+const assets = new Hono()
+  .use(
+    "/assets/*",
+    serveStatic({ root: pages, onFound: (_, c) => c.header("cache-control", FOREVER) }),
+  )
+  .use("/rings/*", serveStatic({ root: pages }))
+  .get(
+    "*",
+    serveStatic({
+      path: path.join(pages, "index.html"),
+      onFound: (_, c) => c.header("cache-control", "no-cache"),
+    }),
+  );
+
+const env = { ...process.env, ASSETS: assets };
+const server = createServer(JSON.parse(readFileSync(APP_INFO, "utf8")));
+
+const listening = serve(
+  { fetch: (request) => server.fetch(request, env), port: Number(process.env.PORT ?? 3000) },
+  ({ port }) => console.log(`Listening on port ${port}.`),
+);
+
+process.on("SIGTERM", () => {
+  listening.close();
+  setTimeout(() => process.exit(), TIME_TO_FINISH).unref();
+});

@@ -1,0 +1,162 @@
+import { HTTPException } from "hono/http-exception";
+import type { App, Octokit } from "octokit";
+import type { AppInfo } from "../settings/app-info.ts";
+import { isAdmin, isAllowedIn, isOptedIn, listAdmins } from "../settings/people.ts";
+import { type Action, can, type Role } from "../settings/roles.ts";
+import type { Person, SettingsFile } from "../settings/settings.ts";
+import { openAccounts } from "./accounts.ts";
+import type { DashboardData, OpenPull } from "./dashboard-data.ts";
+import { filterData } from "./filter-data.ts";
+import { findRole } from "./find-role.ts";
+import { HomeRepository } from "./home-repository.ts";
+
+type Visit = { app: App; appInfo: AppInfo; person: Person };
+
+type InsiderParts = Visit & {
+  home: HomeRepository;
+  settings: SettingsFile;
+};
+
+export class Insider {
+  readonly person: Person;
+  readonly appInfo: AppInfo;
+  readonly settings: SettingsFile;
+  private readonly app: App;
+  private readonly home: HomeRepository;
+
+  private constructor({ app, appInfo, person, home, settings }: InsiderParts) {
+    this.person = person;
+    this.appInfo = appInfo;
+    this.app = app;
+    this.home = home;
+    this.settings = settings;
+  }
+
+  static async find({ app, appInfo, person }: Visit): Promise<Insider | null> {
+    const home = await HomeRepository.open(app, appInfo);
+    const settings = await home.readSettings();
+
+    return isAllowedIn(person, { appInfo, settings })
+      ? new Insider({ app, appInfo, person, home, settings })
+      : null;
+  }
+
+  private get isAdmin(): boolean {
+    return isAdmin(this.person, this);
+  }
+
+  openShared(action: Action) {
+    requireRole(this.isAdmin ? "admin" : null, action);
+    return { github: this.home.github, home: this.home };
+  }
+
+  async saveOptIn(isOn: boolean) {
+    await this.home.saveOptIn(this.person, isOn);
+  }
+
+  async openRepository(repository: string, action: Action) {
+    const github = (await this.mapInstalled()).get(repository);
+    const role = github === undefined ? null : await this.findRole(github, repository);
+
+    if (github === undefined || role === null) {
+      throw new HTTPException(404, {
+        message: "The app isn't installed in this repository, or you can't open it.",
+      });
+    }
+
+    requireRole(role, action);
+    return { github, home: this.home };
+  }
+
+  async readDashboard(): Promise<DashboardData> {
+    const installed = await this.mapInstalled();
+    const roles = await this.findRoles(installed);
+    const repositories = [...installed].filter(([repository]) => roles.has(repository));
+
+    const [data, activeRuns, openPulls] = await Promise.all([
+      this.home.readAll(),
+      this.home.findActiveRuns(),
+      findOpenPulls(repositories),
+    ]);
+
+    return {
+      login: this.person.login,
+      home: this.appInfo.home,
+      admins: listAdmins(this),
+      isAdmin: this.isAdmin,
+      isOptedIn: isOptedIn(this.person, this.settings),
+      roles: Object.fromEntries(roles),
+      repositories: [...roles.keys()],
+      openPulls,
+      ...filterData({ data, activeRuns, login: this.person.login, isAdmin: this.isAdmin, roles }),
+    };
+  }
+
+  private async findRoles(installed: Map<string, Octokit>): Promise<Map<string, Role>> {
+    const roles = await Promise.all(
+      [...installed].map(async ([repository, github]) => {
+        const role = await this.findRole(github, repository);
+        return role === null ? [] : [[repository, role] as const];
+      }),
+    );
+
+    return new Map(roles.flat());
+  }
+
+  private findRole(github: Octokit, repository: string): Promise<Role | null> {
+    const { person, appInfo, settings } = this;
+    return findRole({ github, person, appInfo, settings, repository });
+  }
+
+  private async mapInstalled(): Promise<Map<string, Octokit>> {
+    const { app, appInfo, home } = this;
+    const accounts = await openAccounts({ app, appInfo, home: home.github });
+
+    const installed = await Promise.all(
+      accounts.map(async (github) => {
+        const repositories = await github.paginate(
+          github.rest.apps.listReposAccessibleToInstallation,
+          { per_page: 100 },
+        );
+
+        return repositories.map(({ full_name }) => [full_name, github] as const);
+      }),
+    );
+
+    return new Map(installed.flat());
+  }
+}
+
+function requireRole(role: Role | null, action: Action) {
+  if (!can(role, action)) {
+    throw new HTTPException(403, { message: `Your role doesn't let you ${action}.` });
+  }
+}
+
+async function findOpenPulls(repositories: [string, Octokit][]): Promise<OpenPull[]> {
+  const pulls = await Promise.all(
+    repositories.map(async ([repository, github]) => {
+      const [owner = "", repo = ""] = repository.split("/");
+
+      const open = await github.paginate(github.rest.pulls.list, {
+        owner,
+        repo,
+        state: "open",
+        per_page: 100,
+      });
+
+      return open.map(({ number, title, user, draft, head, created_at }) => ({
+        repository,
+        number,
+        title,
+        author: user?.login ?? "ghost",
+        sha: head.sha,
+        isDraft: draft === true,
+        isFork: head.repo?.full_name !== repository,
+        openedAt: created_at,
+      }));
+    }),
+  );
+
+  return pulls.flat();
+}

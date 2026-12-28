@@ -1,0 +1,10 @@
+{
+  "defaults": {
+    "reviewEveryPull": false,
+    "maxCodeLines": 500,
+    "maxReviews": 10,
+    "tone": "Plain and neutral."
+  },
+  "repositories": {},
+  "optedIn": []
+}

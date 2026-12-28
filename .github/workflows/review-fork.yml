@@ -1,0 +1,168 @@
+name: Review a fork
+
+on:
+  workflow_call:
+    inputs:
+      owner:
+        type: string
+        required: true
+      repository:
+        type: string
+        required: true
+      number:
+        type: string
+        required: true
+      author:
+        type: string
+        required: true
+      head-sha:
+        type: string
+        required: true
+      tone:
+        type: string
+        required: true
+      people:
+        type: string
+        required: true
+      read-at:
+        type: string
+        required: true
+    secrets:
+      APP_PRIVATE_KEY:
+        required: true
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: false
+      ANTHROPIC_API_KEY:
+        required: false
+    outputs:
+      result:
+        value: ${{ jobs.check.outputs.result || jobs.read.outputs.result }}
+      usage:
+        value: ${{ jobs.check.outputs.usage || jobs.read.outputs.usage }}
+
+permissions:
+  contents: read
+
+env:
+  REPOSITORY: ${{ inputs.owner }}/${{ inputs.repository }}
+  PR_NUMBER: ${{ inputs.number }}
+  AUTHOR: ${{ inputs.author }}
+  TONE: ${{ inputs.tone }}
+  PEOPLE: ${{ inputs.people }}
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      draft: ${{ steps.read.outputs.draft }}
+      result: ${{ steps.read.outputs.result }}
+      usage: ${{ steps.read.outputs.usage }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /app.json
+            /engine/actions/
+            /engine/src/review/
+            /memory/${{ env.REPOSITORY }}.md
+            /memory/contributors/${{ env.AUTHOR }}.md
+            /memory/organization.md
+            /prepare/${{ env.REPOSITORY }}/
+      - &node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Keep only what the tests need
+        run: |
+          mkdir -p tests/prepare tests/review
+          cp -r "prepare/$REPOSITORY" tests/prepare/current || echo "This repository has no steps to prepare it."
+          cp -r engine/src/review/actions.ts engine/src/review/fork tests/review/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests
+          path: tests
+          retention-days: 1
+      - &pull
+        id: pull
+        uses: ./engine/actions/read-pull
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ inputs.owner }}
+          repository: ${{ inputs.repository }}
+          number: ${{ inputs.number }}
+          head-sha: ${{ inputs.head-sha }}
+          read-at: ${{ inputs.read-at }}
+      - &clean
+        name: Take out what could change how Claude works
+        run: |
+          find base pr -type l -delete
+          find pr \( -name .claude -o -iname 'claude*.md' \) -prune -exec rm -rf {} +
+      - &claude
+        run: npm install --global @anthropic-ai/claude-code@2.1.358
+      - id: read
+        run: node engine/src/review/fork/read.ts
+        env:
+          APP_SLUG: ${{ steps.pull.outputs.app-slug }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+
+  try:
+    name: Run the tests without any secrets
+    needs: read
+    if: needs.read.outputs.draft != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: {}
+    cache-mode: none
+    outputs:
+      tests: ${{ steps.tests.outputs.tests }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tests
+      - *node
+      - name: Get the PR's code
+        run: |
+          mkdir context
+          git clone --quiet "https://github.com/$REPOSITORY" pr
+          git -C pr fetch --quiet origin "$HEAD_SHA"
+          git -C pr checkout --quiet "$HEAD_SHA"
+        env:
+          HEAD_SHA: ${{ inputs.head-sha }}
+      - name: Prepare the PR's code
+        if: hashFiles('prepare/current/action.yml') != ''
+        continue-on-error: true
+        uses: ./prepare/current
+      - id: tests
+        run: node review/fork/run-tests.ts
+        env:
+          DRAFT: ${{ needs.read.outputs.draft }}
+
+  check:
+    needs: [read, try]
+    if: ${{ !cancelled() && needs.read.outputs.draft != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      result: ${{ steps.check.outputs.result }}
+      usage: ${{ steps.check.outputs.usage }}
+    steps:
+      - *checkout
+      - *node
+      - *pull
+      - *clean
+      - *claude
+      - id: check
+        run: node engine/src/review/fork/check.ts
+        env:
+          APP_SLUG: ${{ steps.pull.outputs.app-slug }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DRAFT: ${{ needs.read.outputs.draft }}
+          TESTS: ${{ needs.try.outputs.tests }}
+          USAGE: ${{ needs.read.outputs.usage }}

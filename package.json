@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "engine/node_modules/.bin/prettier --check . && engine/node_modules/.bin/tsc && pnpm -C engine check",
+    "deploy": "engine/node_modules/.bin/wrangler deploy",
+    "dev": "pnpm -C engine dev",
+    "format": "engine/node_modules/.bin/prettier --write . && pnpm -C engine format",
+    "setup": "node engine/src/setup/index.ts",
+    "sync": "node engine/src/sync/index.ts"
+  }
+}

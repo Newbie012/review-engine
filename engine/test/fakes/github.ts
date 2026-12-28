@@ -1,0 +1,672 @@
+import { type Context, Hono } from "hono";
+import type { AppInfo } from "../../src/settings/app-info.ts";
+import {
+  generateCommentTestModel,
+  generateLineCommentTestModel,
+  type PersonTestModel,
+  type AccessTestModel,
+  type RepositoryTestModel,
+  type PullNameTestModel,
+  type PullTestModel,
+  type CommentTestModel,
+  type LineCommentTestModel,
+  type StatusTestModel,
+  type RunTestModel,
+  type CommitTestModel,
+} from "../glossary.ts";
+
+export const appInfo = {
+  home: "acme/reviews",
+  name: "review-owl",
+  site: "https://owl.acme.test",
+  admins: ["olivia"],
+  pictures: "https://pictures.acme.test/owl",
+} satisfies AppInfo;
+
+export const HOME_COMMIT = "5ca1ab1e";
+
+export const app = { ...appInfo, bot: `${appInfo.name}[bot]` };
+
+type LabelEvent = { label: string; person: PersonTestModel };
+
+type PullState = {
+  pull: PullTestModel;
+  labels: string[];
+  labelEvents: LabelEvent[];
+  comments: CommentTestModel[];
+  lineComments: LineCommentTestModel[];
+  statuses: StatusTestModel[];
+};
+
+export type WebhookEvent = { name: string; event: object };
+
+type FileChange = {
+  message: string;
+  content: string;
+  sha?: string;
+  author?: { name: string; email: string };
+};
+
+type TreeObject =
+  { oid: string; text: string } | { entries: { name: string; object: TreeObject | null }[] };
+
+const WORKFLOW = {
+  name: "github-actions[bot]",
+  email: "41898282+github-actions[bot]@users.noreply.github.com",
+};
+
+type PullEvent = {
+  action: string;
+  pull: PullState;
+  sender: PersonTestModel;
+  label?: string;
+  comment?: LineCommentTestModel;
+};
+
+type IssueEvent = { pull: PullState; comment: CommentTestModel };
+
+type NewLabel = {
+  state: GitHubState;
+  pull: PullNameTestModel;
+  label: string;
+  person: PersonTestModel;
+};
+
+const REPOSITORY = "/repos/:owner/:repo";
+const PULL = `${REPOSITORY}/pulls/:number{[0-9]+}`;
+const ISSUE = `${REPOSITORY}/issues/:number{[0-9]+}`;
+
+type Dispatch = { ref: string; inputs: Record<string, string> };
+
+type TokenQuestion = { state: GitHubState; c: Context; account: string };
+
+type NewReview = { body: string; comments: { path: string; line: number; body: string }[] };
+
+type NewStatus = { state: string; description: string; context: string };
+
+export class GitHubState {
+  readonly people: PersonTestModel[] = [];
+  readonly repositories: RepositoryTestModel[] = [];
+  readonly pulls: PullState[] = [];
+  readonly runs: RunTestModel[] = [];
+  readonly homeFiles = new Map<string, string>();
+  readonly commits: CommitTestModel[] = [];
+  readonly events: WebhookEvent[] = [];
+  personOnGitHub: PersonTestModel | undefined;
+  isStuck = false;
+  readonly suspendedAccounts: string[] = [];
+  stuckRequests = 0;
+  private lastId = 100;
+
+  createId(): number {
+    this.lastId += 1;
+    return this.lastId;
+  }
+
+  listAccounts(): string[] {
+    return [...new Set([app.home, ...this.repositories.map(({ name }) => name)].map(toOwner))];
+  }
+
+  findSuspension(account: string): string | null {
+    return this.suspendedAccounts.includes(account) ? "2026-12-26T09:00:00Z" : null;
+  }
+
+  findInstallation(account: string): number {
+    return this.listAccounts().indexOf(account) + 5;
+  }
+
+  findPull({ repository, number }: PullNameTestModel): PullState | undefined {
+    return this.pulls.find(({ pull }) => {
+      return pull.repository === repository && pull.number === number;
+    });
+  }
+
+  getPull(name: PullNameTestModel): PullState {
+    const pull = this.findPull(name);
+
+    if (pull === undefined) {
+      throw new Error(`There is no ${name.repository}#${name.number}.`);
+    }
+
+    return pull;
+  }
+
+  findComment(id: number): CommentTestModel | LineCommentTestModel | undefined {
+    return this.pulls
+      .flatMap(({ comments, lineComments }) => [...comments, ...lineComments])
+      .find((comment) => comment.id === id);
+  }
+}
+
+export function createFakeGitHub(state: GitHubState): Hono {
+  const github = new Hono();
+  addAccountRoutes(github, state);
+  addHomeRoutes(github, state);
+  addPullRoutes(github, state);
+  addCommentRoutes(github, state);
+
+  github.notFound((c) => {
+    return c.json({ message: `Unexpected request: ${c.req.method} ${c.req.path}` }, 501);
+  });
+
+  github.onError((error, c) => c.json({ message: error.message }, 500));
+  return github;
+}
+
+function addAccountRoutes(github: Hono, state: GitHubState) {
+  const expiry = "2999-01-01T00:00:00Z";
+
+  github.use("/repos/:owner/*", async (c, next) => {
+    const isOther = isTokenOfOther({ state, c, account: c.req.param("owner") });
+    return isOther ? toNotFound(c) : next();
+  });
+
+  github.get("/app/installations", (c) => {
+    return c.json(
+      state.listAccounts().map((login) => {
+        return {
+          id: state.findInstallation(login),
+          account: { login },
+          suspended_at: state.findSuspension(login),
+        };
+      }),
+    );
+  });
+
+  github.post("/app/installations/:id/access_tokens", (c) => {
+    const account = state.listAccounts().find((login) => {
+      return state.findInstallation(login) === Number(c.req.param("id"));
+    });
+
+    if (account === undefined || state.findSuspension(account) !== null) {
+      return c.json({ message: "This installation has been suspended" }, 403);
+    }
+
+    const token = `installation-${c.req.param("id")}`;
+    return c.json({ token, expires_at: expiry, permissions: {} }, 201);
+  });
+
+  github.post("/login/oauth/access_token", (c) => {
+    return c.json({ access_token: "user-token", token_type: "bearer", scope: "" });
+  });
+
+  github.get("/user", (c) => {
+    return state.personOnGitHub ? c.json(toUser(state.personOnGitHub)) : toNotFound(c);
+  });
+
+  github.get("/users/:login", (c) => {
+    const person = findPerson(state, c.req.param("login"));
+    return person ? c.json(toUser(person)) : toNotFound(c);
+  });
+
+  github.get("/installation/repositories", (c) => {
+    const repositories = state.repositories
+      .filter(({ name, hasApp }) => hasApp && !isTokenOfOther({ state, c, account: toOwner(name) }))
+      .map(({ name }) => ({ full_name: name }));
+
+    return c.json({ total_count: repositories.length, repositories });
+  });
+
+  github.get(`${REPOSITORY}/installation`, (c) => {
+    return c.json({ id: state.findInstallation(c.req.param("owner")) });
+  });
+
+  github.get(`${REPOSITORY}/collaborators/:login/permission`, (c) => {
+    const person = findPerson(state, c.req.param("login"));
+    const repository = state.repositories.find(({ name }) => name === toName(c));
+
+    if (person === undefined || repository === undefined) {
+      return toNotFound(c);
+    }
+
+    const access = repository.access.get(person.id) ?? "none";
+    return c.json({ ...toPermission(access), user: toUser(person) });
+  });
+}
+
+function addHomeRoutes(github: Hono, state: GitHubState) {
+  const files = new HomeFiles(state);
+
+  github.post("/graphql", async (c) => {
+    if (isTokenOfOther({ state, c, account: toOwner(app.home) })) {
+      return toNotFound(c);
+    }
+
+    const { query } = await c.req.json<{ query: string }>();
+
+    if (query.includes("resolveReviewThread")) {
+      return c.json({ data: resolveThread(state, query) });
+    }
+
+    return query.includes("reviewThreads")
+      ? c.json({ data: { repository: readThreads(state, query) } })
+      : c.json({ data: { repository: await files.readTrees(query) } });
+  });
+
+  github.get(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
+    const path = c.req.param("path");
+
+    if (toName(c) !== app.home) {
+      const text = state.repositories.find(({ name }) => name === toName(c))?.files[path];
+      return text === undefined ? toNotFound(c) : c.json({ content: encode(text) });
+    }
+
+    const file = await files.find(path);
+    return file ? c.json(file) : toNotFound(c);
+  });
+
+  github.put(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
+    if (toName(c) !== app.home) {
+      return toNotFound(c);
+    }
+
+    const change = await c.req.json<FileChange>();
+    const isSaved = await files.save(c.req.param("path"), change);
+    return isSaved ? c.json({}) : toConflict(c, change);
+  });
+
+  github.get(`${REPOSITORY}/actions/workflows/review.yml/runs`, (c) => {
+    const runs = state.runs.toReversed().map(({ trigger, pull, status, address }) => ({
+      display_title: `${trigger} ${pull.repository}#${pull.number}`,
+      status,
+      html_url: address,
+    }));
+
+    return c.json({ workflow_runs: runs });
+  });
+
+  github.post(`${REPOSITORY}/actions/workflows/review.yml/dispatches`, async (c) => {
+    const { ref, inputs } = await c.req.json<Dispatch>();
+
+    if (toName(c) !== app.home || ref !== "main") {
+      return c.json({ message: `No workflow for ${ref}` }, 422);
+    }
+
+    const id = state.createId();
+
+    state.runs.push({
+      trigger: inputs.trigger ?? "",
+      pull: {
+        repository: `${inputs.owner}/${inputs.repository}`,
+        number: Number(inputs.number),
+      },
+      commentedAt: inputs["commented-at"] ?? "",
+      startedBy: inputs["started-by"] ?? "",
+      earlierTries: Number(inputs["earlier-tries"] ?? "0"),
+      status: "queued",
+      address: `https://github.com/${app.home}/actions/runs/${id}`,
+    });
+
+    return c.json({ workflow_run_id: id });
+  });
+}
+
+function addPullRoutes(github: Hono, state: GitHubState) {
+  github.get(`${REPOSITORY}/pulls`, (c) => {
+    const pulls = state.pulls.filter(({ pull }) => pull.repository === toName(c));
+    return c.json(pulls.map(toPullRequest));
+  });
+
+  github.get(PULL, (c) => c.json(toPullRequest(findPull(state, c))));
+  github.get(`${PULL}/files`, (c) => c.json(findPull(state, c).pull.files));
+
+  github.get(`${ISSUE}/labels`, (c) => {
+    const pull = state.findPull(toPullName(c));
+    return pull === undefined ? toNotFound(c) : c.json(toLabels(pull));
+  });
+
+  github.post(`${ISSUE}/labels`, async (c) => {
+    const { labels } = await c.req.json<{ labels: string[] }>();
+
+    for (const label of labels) {
+      addLabelToPull({ state, pull: toPullName(c), label, person: getReviewer(state) });
+    }
+
+    return c.json([]);
+  });
+
+  github.delete(`${ISSUE}/labels/:label`, (c) => {
+    const { labels } = findPull(state, c);
+    labels.splice(labels.indexOf(c.req.param("label")), 1);
+    return c.json([]);
+  });
+
+  github.get(`${ISSUE}/events`, (c) => {
+    const { labelEvents } = findPull(state, c);
+
+    return c.json(
+      labelEvents.map(({ label, person }) => {
+        return { event: "labeled", actor: toUser(person), label: { name: label } };
+      }),
+    );
+  });
+
+  github.post(`${REPOSITORY}/statuses/:sha`, async (c) => {
+    const { state: result, description, context } = await c.req.json<NewStatus>();
+    const sha = c.req.param("sha");
+
+    const found = state.pulls.find(({ pull }) => {
+      return pull.repository === toName(c) && pull.sha === sha;
+    });
+
+    found?.statuses.push({ sha, name: context, state: result, description });
+    return found ? c.json({}) : toNotFound(c);
+  });
+}
+
+function addCommentRoutes(github: Hono, state: GitHubState) {
+  github.get(`${ISSUE}/comments`, (c) => c.json(findPull(state, c).comments.map(toComment)));
+
+  github.post(`${ISSUE}/comments`, async (c) => {
+    const { body: text } = await c.req.json<{ body: string }>();
+    const author = getReviewer(state);
+    const comment = generateCommentTestModel({ id: state.createId(), author, text });
+    findPull(state, c).comments.push(comment);
+    return c.json(toComment(comment));
+  });
+
+  github.patch(`${REPOSITORY}/issues/comments/:id`, async (c) => {
+    const comment = getComment(state, c);
+    comment.text = (await c.req.json<{ body: string }>()).body;
+    return c.json(toComment(comment));
+  });
+
+  for (const kind of ["issues", "pulls"]) {
+    github.post(`${REPOSITORY}/${kind}/comments/:id/reactions`, async (c) => {
+      const { content } = await c.req.json<{ content: string }>();
+      getComment(state, c).reactions.push(content);
+      return c.json({});
+    });
+  }
+
+  github.get(`${REPOSITORY}/pulls/comments/:id`, (c) => {
+    const comment = getComment(state, c);
+    const repliesTo = "repliesTo" in comment ? comment.repliesTo : null;
+    return c.json({ ...toComment(comment), in_reply_to_id: repliesTo ?? undefined });
+  });
+
+  github.post(`${PULL}/comments/:id/replies`, async (c) => {
+    const { body: text } = await c.req.json<{ body: string }>();
+
+    findPull(state, c).lineComments.push(
+      generateLineCommentTestModel({
+        id: state.createId(),
+        author: getReviewer(state),
+        text,
+        repliesTo: getComment(state, c).id,
+      }),
+    );
+
+    return c.json({});
+  });
+
+  github.get(`${PULL}/comments`, (c) => c.json(findPull(state, c).lineComments.map(toComment)));
+  github.get(`${PULL}/reviews`, (c) => c.json([]));
+
+  github.post(`${PULL}/reviews`, async (c) => {
+    const { body, comments } = await c.req.json<NewReview>();
+    const { lineComments, comments: conversation } = findPull(state, c);
+    const author = getReviewer(state);
+    const reviewId = state.createId();
+
+    if (body !== "") {
+      conversation.push(generateCommentTestModel({ id: reviewId, author, text: body }));
+    }
+
+    for (const { path, line, body: text } of comments) {
+      const id = state.createId();
+      lineComments.push(generateLineCommentTestModel({ id, author, text, path, line, reviewId }));
+    }
+
+    return c.json({ id: reviewId });
+  });
+
+  github.get(`${PULL}/reviews/:id/comments`, (c) => {
+    const reviewId = Number(c.req.param("id"));
+
+    const comments = findPull(state, c).lineComments.filter((comment) => {
+      return comment.reviewId === reviewId;
+    });
+
+    return c.json(comments.map(toComment));
+  });
+}
+
+function readThreads(state: GitHubState, query: string) {
+  const [, owner, name, number] =
+    /owner: "([^"]+)", name: "([^"]+)"\) \{ pullRequest\(number: (\d+)\)/.exec(query) ?? [];
+
+  const { lineComments } = state.getPull({
+    repository: `${owner}/${name}`,
+    number: Number(number),
+  });
+
+  const nodes = lineComments
+    .filter(({ repliesTo }) => repliesTo === null)
+    .map(({ id, author, isResolved }) => {
+      const comment = { databaseId: id, viewerDidAuthor: author.login === app.bot };
+      return { id: `thread-${id}`, isResolved, comments: { nodes: [comment] } };
+    });
+
+  return { pullRequest: { reviewThreads: { nodes } } };
+}
+
+function resolveThread(state: GitHubState, query: string) {
+  const [, id] = /threadId: "thread-(\d+)"/.exec(query) ?? [];
+  const comment = state.findComment(Number(id));
+
+  if (comment !== undefined && "isResolved" in comment) {
+    comment.isResolved = true;
+  }
+
+  return {};
+}
+
+function toPermission(access: AccessTestModel) {
+  switch (access) {
+    case "none":
+      return { permission: "none", role_name: "" };
+    case "triage":
+      return { permission: "read", role_name: access };
+    case "maintain":
+      return { permission: "write", role_name: access };
+    case "read":
+    case "write":
+    case "admin":
+      return { permission: access, role_name: access };
+  }
+}
+
+function findPerson(state: GitHubState, login: string): PersonTestModel | undefined {
+  return state.people.find((person) => person.login === login);
+}
+
+function getReviewer(state: GitHubState): PersonTestModel {
+  const reviewer = findPerson(state, app.bot);
+
+  if (reviewer === undefined) {
+    throw new Error("The reviewer has no account.");
+  }
+
+  return reviewer;
+}
+
+function getComment(state: GitHubState, c: Context): CommentTestModel {
+  const comment = state.findComment(Number(c.req.param("id")));
+
+  if (comment === undefined) {
+    throw new Error(`There is no comment ${c.req.param("id")}.`);
+  }
+
+  return comment;
+}
+
+function findPull(state: GitHubState, c: Context): PullState {
+  return state.getPull(toPullName(c));
+}
+
+function toPullName(c: Context): PullNameTestModel {
+  return { repository: toName(c), number: Number(c.req.param("number")) };
+}
+
+function isTokenOfOther({ state, c, account }: TokenQuestion): boolean {
+  const [, id] = /installation-(\d+)$/.exec(c.req.header("authorization") ?? "") ?? [];
+  return id !== undefined && Number(id) !== state.findInstallation(account);
+}
+
+function toOwner(repository: string): string {
+  return repository.replace(/\/.*/, "");
+}
+
+function toName(c: Context): string {
+  return `${c.req.param("owner")}/${c.req.param("repo")}`;
+}
+
+function toConflict(c: Context, { sha }: FileChange) {
+  return sha === undefined
+    ? c.json({ message: `Invalid request.\n\n"sha" wasn't supplied.`, status: "422" }, 422)
+    : c.json({ message: "The file has changed.", status: "409" }, 409);
+}
+
+function toNotFound(c: Context) {
+  return c.json({ message: "Not Found", status: "404" }, 404);
+}
+
+export function addLabelToPull({ state, pull, label, person }: NewLabel) {
+  const found: PullState = state.getPull(pull);
+  found.labels.push(label);
+  found.labelEvents.push({ label, person });
+  state.events.push(toPullEvent({ action: "labeled", pull: found, sender: person, label }));
+}
+
+class HomeFiles {
+  private readonly state: GitHubState;
+
+  constructor(state: GitHubState) {
+    this.state = state;
+  }
+
+  async find(path: string) {
+    const text = this.state.homeFiles.get(path);
+    return text === undefined ? undefined : { sha: await toSha(text), content: encode(text) };
+  }
+
+  async save(path: string, { message, content, sha, author }: FileChange): Promise<boolean> {
+    const current = await this.find(path);
+
+    if (current?.sha !== sha) {
+      return false;
+    }
+
+    this.state.homeFiles.set(path, decode(content));
+    this.state.commits.push({ path, message, author: author ?? WORKFLOW });
+    return true;
+  }
+
+  async readTrees(query: string) {
+    const trees = [...query.matchAll(/(\w+): object\(expression: "HEAD:([^"]+)"\)/g)].map(
+      async ([, name = "", path = ""]) => [name, await this.readTree(path)],
+    );
+
+    return Object.fromEntries(await Promise.all(trees));
+  }
+
+  private async readTree(path: string): Promise<TreeObject | null> {
+    const text = this.state.homeFiles.get(path);
+
+    if (text !== undefined) {
+      return { oid: await toSha(text), text };
+    }
+
+    const names = [...this.state.homeFiles.keys()]
+      .filter((file) => file.startsWith(`${path}/`))
+      .map((file) => file.slice(path.length + 1).replace(/\/.*/, ""));
+
+    if (names.length === 0) {
+      return null;
+    }
+
+    const entries = [...new Set(names)].map(async (name) => {
+      return { name, object: await this.readTree(`${path}/${name}`) };
+    });
+
+    return { entries: await Promise.all(entries) };
+  }
+}
+
+async function toSha(text: string): Promise<string> {
+  const content = new TextEncoder().encode(text);
+  const header = new TextEncoder().encode(`blob ${content.length}\0`);
+  const digest = await crypto.subtle.digest("SHA-1", new Uint8Array([...header, ...content]));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function encode(text: string): string {
+  return btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+}
+
+function decode(content: string): string {
+  return new TextDecoder().decode(Uint8Array.from(atob(content), (char) => char.charCodeAt(0)));
+}
+
+export function toPullEvent({ action, pull, sender, label, comment }: PullEvent): WebhookEvent {
+  return {
+    name: comment === undefined ? "pull_request" : "pull_request_review_comment",
+    event: {
+      action,
+      repository: toRepository(pull.pull.repository),
+      sender: toUser(sender),
+      pull_request: toPullRequest(pull),
+      label: label === undefined ? undefined : { name: label },
+      comment: comment && {
+        ...toComment(comment),
+        in_reply_to_id: comment.repliesTo ?? undefined,
+      },
+    },
+  };
+}
+
+export function toIssueEvent({ pull, comment }: IssueEvent): WebhookEvent {
+  return {
+    name: "issue_comment",
+    event: {
+      action: "created",
+      repository: toRepository(pull.pull.repository),
+      sender: toUser(comment.author),
+      issue: { number: pull.pull.number, labels: toLabels(pull), pull_request: {} },
+      comment: toComment(comment),
+    },
+  };
+}
+
+function toPullRequest({ pull, labels }: PullState) {
+  const repository = pull.isFork ? `${pull.author.login}/shop` : pull.repository;
+
+  return {
+    number: pull.number,
+    title: pull.title,
+    merged: pull.isMerged,
+    draft: pull.isDraft,
+    user: toUser(pull.author),
+    labels: labels.map((name) => ({ name })),
+    head: { sha: pull.sha, repo: { full_name: repository } },
+    created_at: pull.openedAt,
+  };
+}
+
+function toUser({ login, id, kind }: PersonTestModel) {
+  return { login, id, type: kind };
+}
+
+function toComment({ id, author, text, createdAt }: CommentTestModel) {
+  return { id, user: toUser(author), body: text, created_at: createdAt };
+}
+
+function toLabels({ labels }: PullState) {
+  return labels.map((name) => ({ name }));
+}
+
+function toRepository(fullName: string) {
+  const [login = "", name = ""] = fullName.split("/");
+  return { name, full_name: fullName, owner: { login } };
+}

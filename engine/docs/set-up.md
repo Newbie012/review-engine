@@ -1,0 +1,98 @@
+# Set it up
+
+Each organization has its own copy of this repository, its own app on GitHub and its own server. Keep the copy private when it reviews a private repository: its logs, its memory and its metrics show code from there.
+
+Reviews always run on GitHub Actions, in the copy. The server only needs a place that GitHub and your people can reach. It runs on Node, for example with Docker, or on Cloudflare.
+
+1. **Copy this repository** into the organization. Delete `memory/`, `prepare/`, `metrics/` and `METRICS.md`, and change [`app.json`](#appjson) and `settings.json`.
+2. **Create the app.** Sign in with `gh auth login`, then run `pnpm -C engine install` and `pnpm run setup`. It opens a page on `localhost:4870` that creates the app on GitHub. When it stops halfway, run it again: it goes on with the same app. To use the page from another device, put a tunnel in front of it and set `SETUP_URL` to the tunnel's address.
+3. **Start the server**, [on Node](#the-server-on-node) or [on Cloudflare](#the-server-on-cloudflare), with the five secrets that setup writes to `secrets.env`. Keep that file private, because anyone who has it can act as the app.
+4. **Add the secret `ANTHROPIC_API_KEY`** to the copy. For your own projects, the token that `claude setup-token` prints works too, as `CLAUDE_CODE_OAUTH_TOKEN`.
+5. **Install the app** on the repositories to review, and on the copy itself.
+
+## `app.json`
+
+- `home`: this repository.
+- `name`: the app's name, in lowercase and without spaces. It is also the tag, the label that starts a review, and the name of the status on a commit. Anyone may be able to see it, so choose one that gives nothing away.
+- `site`: the public address of the server, for the dashboard and the buttons.
+- `admins`: who can do everything, in every repository.
+- `accounts`: other organizations or people on GitHub whose repositories it reviews too, such as `["octocat"]`. The owner of `home` is always one. It ignores every other account. The app has to be public on GitHub for this, under Advanced in its settings, so that it can be installed there.
+- `look`: write `rings` for a plain ring with the score and its words, and words for the rest. Leave it out to use pictures of your own.
+- `pictures`: the address of a folder with the pictures for comments on GitHub. With `rings`, you can leave it out.
+  - Without an address, comments load the rings from this repository, in the version that wrote the comment. That works when everyone who reads the PRs can also open this repository. Emails show the words without the pictures.
+  - With an address, it has to be public, because GitHub loads the pictures. An address inside your own network doesn't work. For `rings`, put a copy of `engine/src/dashboard/public/rings/` there, and make [a new copy](#bring-a-new-version-to-an-organization) for every new version. That copy may also be in another private repository on GitHub that everyone who reads the PRs can open.
+  - Your own pictures need an address that doesn't redirect, because the dashboard shows them too: `1.png` to `5.png` for the scores, `reading.png` for a review that runs, `major.png`, `moderate.png` and `nitpick.png`, and the buttons `again-light.png`, `again-dark.png`, `continue-light.png` and `continue-dark.png`.
+- `remembersPeople`: write `false` when it shouldn't learn about the PRs of single people. What it already remembers stays until an admin deletes it.
+
+After you change it, restart the server on Node, or run `pnpm run deploy` for Cloudflare.
+
+## The server on Node
+
+Build the image and start it. It has the dashboard and the server, but no settings, memory or metrics, so one image works for every organization:
+
+```sh
+docker build -t reviewer engine
+docker run -p 3000:3000 -v ./app.json:/app/app.json:ro --env-file secrets.env reviewer
+```
+
+Put something in front of it that adds HTTPS and keeps the host of `site`, because the pages answer no other host. GitHub has to reach it too, or no review starts.
+
+For a health check, use `/health`, which answers on every host. The image also runs without root and with a read-only disk.
+
+To run it without Docker, build the pages with `pnpm -C engine install` and `pnpm -C engine build`, and run `node --env-file=secrets.env engine/src/server/node.ts`.
+
+The server needs the secrets each time it starts, so keep `secrets.env` with it, or put them where you keep other secrets.
+
+## The server on Cloudflare
+
+Put the address in `site` in `wrangler.jsonc` too. Its domain has to be in your Cloudflare account. Then sign in and deploy:
+
+```sh
+engine/node_modules/.bin/wrangler login
+pnpm run deploy --secrets-file secrets.env
+```
+
+Cloudflare keeps the secrets, so delete `secrets.env` after that. Later deploys only need `pnpm run deploy`.
+
+## Create the app by hand
+
+`pnpm run setup` does all of this. To do it yourself, create the app in the settings of the organization on GitHub:
+
+1. The webhook goes to the address in `site`, with a secret. The callback URL is that address with `/signed-in` after it.
+2. The app can read and write actions, commit statuses, contents, issues and pull requests.
+3. It gets the events `Pull request`, `Issue comment` and `Pull request review comment`.
+4. Put `APP_ID`, `WEBHOOK_SECRET`, `APP_CLIENT_ID` and `APP_CLIENT_SECRET` in `secrets.env`, each as `NAME=value` on its own line. Then add the private key from `key.pem`, on one line and in the format that Cloudflare needs:
+
+   ```sh
+   openssl pkcs8 -topk8 -nocrypt -in key.pem | awk 'BEGIN { printf "\nAPP_PRIVATE_KEY=" } { printf "%s\\n", $0 } END { print "" }' >> secrets.env
+   ```
+
+5. Run `pnpm run setup`. It finds the app in `secrets.env`, checks the key with GitHub, and saves what the workflow needs in the copy: the client ID as the variable `APP_CLIENT_ID`, and the private key as the secret `APP_PRIVATE_KEY`.
+
+## Bring a new version to an organization
+
+`engine/` and the workflows are the same for every organization. So change them in one repository, and bring them to the others from there:
+
+```sh
+pnpm run sync owner/name
+```
+
+It shows what changes and asks before it opens a PR in that repository. Settings, memory, metrics and workflows of its own stay as they are. When you run it again before the merge, it updates the same PR. Delete the branch `update-reviewer` after the merge, or the next update stops.
+
+- **Another version**: put a commit after the name. It may skip versions, or be an older one.
+- **Going back**: revert the PR, or bring the older version.
+- **Pictures**: with `rings` and an address in `pictures`, copy `engine/src/dashboard/public/rings/` to a new address, and change `pictures` in the same merge. Leave the old address as it is, because older comments still use it.
+- **Blocked names**: put the names that no other organization may see in `~/.config/pr-reviewer/names.txt`, each on its own line. It stops when a version has one of them, or when there is no list. It can't read names in pictures.
+- **Changes made there**: it stops when someone changed `engine/` or its workflows in that repository. Make the change in the first repository, and undo it there.
+
+The workflows and the reviews change with the merge. The server changes when you deploy it.
+
+## Move an app to another server
+
+1. **Make new secrets** in the app's settings on GitHub, because Cloudflare doesn't show the old ones again: a private key, a client secret and a webhook secret. `APP_ID` and `APP_CLIENT_ID` stay the same.
+2. **Write `secrets.env` and run `pnpm run setup`**, as in the last two steps of [creating the app by hand](#create-the-app-by-hand). Without that file, setup creates a new app. The workflow gets the new key too, so you can delete the old one on GitHub once the new server runs.
+3. **Change `site`** in `app.json` when the address changes.
+4. **Start the new server** with that file, on Node or on Cloudflare as above.
+5. **Change the address of the webhook** and the callback URL in the app's settings.
+
+Delete `key.pem` after that.

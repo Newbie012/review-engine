@@ -1,0 +1,7 @@
+{
+  "home": "acme/reviewer",
+  "name": "reviewer",
+  "site": "https://reviewer.example.com",
+  "admins": ["octocat"],
+  "pictures": "https://example.com/pictures"
+}

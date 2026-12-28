@@ -1,0 +1,125 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "rejected",
+    "note",
+    "summary",
+    "checked",
+    "findings",
+    "fixed",
+    "replies",
+    "answer",
+    "memory",
+    "outcome"
+  ],
+  "properties": {
+    "rejected": {
+      "type": "boolean"
+    },
+    "note": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "checked": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "line", "severity", "title", "body", "proof", "rule"],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["major", "moderate", "nitpick"]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "proof": {
+            "type": "string"
+          },
+          "rule": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "fixed": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      }
+    },
+    "replies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["commentId", "body"],
+        "properties": {
+          "commentId": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "answer": {
+      "type": "string"
+    },
+    "memory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["organization", "repository", "contributor"],
+      "properties": {
+        "organization": {
+          "type": "string"
+        },
+        "repository": {
+          "type": "string"
+        },
+        "contributor": {
+          "type": "string"
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fixed", "declined", "missed"],
+      "properties": {
+        "fixed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "declined": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
