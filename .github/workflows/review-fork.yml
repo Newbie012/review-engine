@@ -155,6 +155,7 @@ jobs:
           git clone --quiet "https://github.com/$REPOSITORY" pr
           git -C pr fetch --quiet origin "$HEAD_SHA"
           git -C pr checkout --quiet "$HEAD_SHA"
+          git -C pr submodule update --init --recursive --depth 1 || echo "Some submodules are missing."
         env:
           HEAD_SHA: ${{ inputs.head-sha }}
       - name: Prepare the PR's code
