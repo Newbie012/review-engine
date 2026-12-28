@@ -4,11 +4,11 @@ A GitHub App that reviews PRs with Claude. It looks for real bugs, tries to prov
 
 ## Read the score
 
-|                                                                                                                                                                                                           | Score  | What it means                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------- |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="engine/src/dashboard/public/rings/5-dark.svg"><img src="engine/src/dashboard/public/rings/5-light.svg" width="200" alt="Score 5"></picture> | 5 or 4 | Good to go, with nitpicks at most           |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="engine/src/dashboard/public/rings/3-dark.svg"><img src="engine/src/dashboard/public/rings/3-light.svg" width="200" alt="Score 3"></picture> | 3 or 2 | It found something to fix first             |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="engine/src/dashboard/public/rings/1-dark.svg"><img src="engine/src/dashboard/public/rings/1-light.svg" width="200" alt="Score 1"></picture> | 1      | The PR is too big, or its approach is wrong |
+|                                                                                                                                                                                                                                  | Score  | What it means                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------- |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="engine/src/dashboard/public/rings/5-dark.svg"><img src="engine/src/dashboard/public/rings/5-light.svg" width="200" alt="Good to merge · Score 5 of 5"></picture>   | 5 or 4 | Good to go, with nitpicks at most           |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="engine/src/dashboard/public/rings/3-dark.svg"><img src="engine/src/dashboard/public/rings/3-light.svg" width="200" alt="Needs a fix · Score 3 of 5"></picture>     | 3 or 2 | It found something to fix first             |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="engine/src/dashboard/public/rings/1-dark.svg"><img src="engine/src/dashboard/public/rings/1-light.svg" width="200" alt="Needs a rethink · Score 1 of 5"></picture> | 1      | The PR is too big, or its approach is wrong |
 
 Do you disagree, or have a question? Reply to the finding, or tag the app.
 
