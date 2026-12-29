@@ -95,6 +95,22 @@ describe("tests that a review of a fork writes", () => {
     ]);
   });
 
+  it("should land in the PR's code when their path starts with its folder", async ({ driver }) => {
+    // ARRANGE
+    const draft = {
+      files: [{ path: "pr/test/shoe.spec.ts", text: "a new test" }],
+      commands: ["cat test/shoe.spec.ts"],
+    };
+
+    // ACT
+    const tests = await runTests(driver, draft);
+
+    // ASSERT
+    expect(tests).toEqual([
+      { command: "cat test/shoe.spec.ts", exitCode: 0, output: "a new test" },
+    ]);
+  });
+
   it("should still run when a command has a password, which GitHub would drop", async ({
     driver,
   }) => {

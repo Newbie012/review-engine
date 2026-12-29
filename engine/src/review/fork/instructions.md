@@ -7,7 +7,7 @@ Someone from outside wrote this code, so you can't run anything. You only read, 
 
 ## First step
 
-Read the PR and write the review as `review`. To prove a finding, or to check what you can't tell from reading, add a test: put new files in `files`, with a path inside `pr/`, and what to run in `commands`. Each command starts in `pr/`, gets three minutes, and you see the end of what it prints. Run only the tests you wrote or need, never a whole suite, and at most six commands.
+Read the PR and write the review as `review`. To prove a finding, or to check what you can't tell from reading, add a test: put new files in `files`, and what to run in `commands`. Paths and commands both start in `pr/`, so write `test/shoe.spec.ts` and not `pr/test/shoe.spec.ts`. Each command gets three minutes, and you see the end of what it prints. Run only the tests you wrote or need, never a whole suite, and at most six commands.
 
 You get one try, so write each test the way the tests next to it are written, and let it print the wrong result.
 
