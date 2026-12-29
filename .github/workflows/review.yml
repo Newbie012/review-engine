@@ -128,7 +128,7 @@ jobs:
     needs: start
     if: needs.start.outputs.is-fork == 'false' && contains(fromJSON('["review", "reply", "learn"]'), needs.start.outputs.mode)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 85
     concurrency:
       group: ${{ inputs.owner }}/${{ inputs.repository }}#${{ inputs.number }}
       cancel-in-progress: ${{ needs.start.outputs.mode == 'review' }}
