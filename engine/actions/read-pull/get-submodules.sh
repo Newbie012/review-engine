@@ -14,5 +14,15 @@ if [ -n "${TOKEN:-}" ]; then
   export GIT_CONFIG_VALUE_2="Authorization: Basic $credentials"
 fi
 
-git -C "$1" submodule update --init --recursive --depth 1 ||
-  echo "::warning::Some submodules of $1 are missing."
+get_submodules() {
+  local folder="$1" mode name
+  while IFS=" " read -r -d "" mode name; do
+    [ "$mode" = 160000 ] || continue
+    git -C "$folder" submodule update --init --depth 1 -- "$name" </dev/null ||
+      echo "::warning::A submodule of $repository is missing."
+    [ ! -e "$folder/$name/.git" ] || get_submodules "$folder/$name"
+  done < <(git -C "$folder" ls-files -z --format="%(objectmode) %(path)")
+}
+
+repository="$1"
+get_submodules "$repository"

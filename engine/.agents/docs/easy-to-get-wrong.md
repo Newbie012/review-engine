@@ -25,7 +25,7 @@ These look like mistakes, but are on purpose:
 ## Workflows and runs
 
 - The tests don't run the workflow files or `actions/`. After a change there, follow each input and output through `review.yml`, `review-fork.yml` and `read-pull`, and run changed shell or `jq` lines on `context/`.
-- `actions/read-pull/` gets private submodules with two tokens: one for all repositories of the owner, only for the base, and one for the submodules that the base has, for the PR. Otherwise a PR could name any private repository in `.gitmodules` and read it in its review. Try a submodule in a submodule, and a public repository with a private one.
+- `actions/read-pull/` gets private submodules with two tokens: one for all repositories of the owner, only for the base, and one for the submodules that the base has, for the PR. Otherwise a PR could name any private repository in `.gitmodules` and read it in its review. Try a submodule in a submodule, one that can't be read next to one that can, and one that `.gitmodules` leaves out.
 - `metrics.yml` commits and pulls in the home's own checkout, so a step that changes or replaces tracked files can stop the push. After a change to its steps, run them in a throwaway git repository with the same engine copy, an older one and none, and once with a new commit on the remote.
 - `shell: bash` in a workflow or in `.github/prepare-review/` stops at the first command that fails, also inside `{ … } &`, and without `context/prepared.txt` a review keeps waiting. Run such a step with `bash --noprofile --norc -eo pipefail` and let each command fail in turn.
 - A job that runs code from a fork must not reach or read anything of the home. Look at the cache, which holds earlier sessions, artifacts and tokens too.

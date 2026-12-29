@@ -87,7 +87,7 @@ runs:
         repositories: ${{ steps.base.outputs.private-submodules }}
         permission-contents: read
     - name: Get the submodules of the PR
-      if: hashFiles('base/.gitmodules') != ''
+      if: hashFiles('pr/.gitmodules') != ''
       shell: bash
       env:
         ACTION: ${{ github.action_path }}

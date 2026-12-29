@@ -120,6 +120,7 @@ jobs:
           mkdir -p tests/prepare tests/review
           cp -r base/.github/prepare-review tests/prepare/current || echo "This repository has no steps to prepare it."
           cp -r engine/src/review/actions.ts engine/src/review/fork tests/review/
+          cp engine/actions/read-pull/get-submodules.sh tests/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: tests
@@ -155,7 +156,7 @@ jobs:
           git clone --quiet "https://github.com/$REPOSITORY" pr
           git -C pr fetch --quiet origin "$HEAD_SHA"
           git -C pr checkout --quiet "$HEAD_SHA"
-          git -C pr submodule update --init --recursive --depth 1 || echo "Some submodules are missing."
+          bash get-submodules.sh pr
         env:
           HEAD_SHA: ${{ inputs.head-sha }}
       - name: Prepare the PR's code

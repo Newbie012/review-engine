@@ -10,7 +10,7 @@ find_private() {
 }
 
 list_names() {
-  git -C "$1" submodule foreach --quiet --recursive "git remote get-url origin" |
+  find "$1" -mindepth 2 -name .git -execdir git remote get-url origin \; |
     sed -nE "s#^(https://github\.com/|(ssh://)?git@github\.com[:/])$OWNER/([^/]+)\$#\3#Ip" |
     sed 's/\.git$//' | sort -u
 }
