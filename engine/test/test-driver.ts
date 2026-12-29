@@ -178,7 +178,7 @@ export class TestDriver {
   private readonly state = new GitHubState();
   private readonly log = vi.spyOn(console, "log");
   private isServerBroken = false;
-  private isServerBlocked = false;
+  private blockedPath: string | undefined;
   private poller: EventPoller | undefined;
   private pollingDelay: number | undefined;
   private readonly cookies = new Map<string, string>();
@@ -210,7 +210,7 @@ export class TestDriver {
 
     vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
       return this.browser !== undefined && typeof input === "string" && input.startsWith("/")
-        ? this.sendUnlessBlocked(this.browser, () => this.sendFromPage(input, init))
+        ? this.sendUnlessBlocked(this.browser, input, init)
         : askGitHub(input, init);
     });
   }
@@ -645,7 +645,11 @@ export class TestDriver {
   }
 
   blockServer() {
-    this.isServerBlocked = true;
+    this.blockedPath = "/";
+  }
+
+  blockCandidates() {
+    this.blockedPath = "/api/candidates";
   }
 
   stopServer() {
@@ -711,6 +715,10 @@ export class TestDriver {
 
   listPageLocks(): string[] {
     return this.getBrowser().listLocks();
+  }
+
+  listPageStatuses(): string[] {
+    return this.getBrowser().listStatuses();
   }
 
   isSwitchedOn(label: string): boolean {
@@ -967,8 +975,9 @@ export class TestDriver {
     return this.browser;
   }
 
-  private sendUnlessBlocked(browser: Browser, send: () => Promise<Response>): Promise<Response> {
-    return this.isServerBlocked ? new Promise(() => {}) : browser.waitFor(send());
+  private sendUnlessBlocked(browser: Browser, path: string, init?: RequestInit): Promise<Response> {
+    const isBlocked = this.blockedPath !== undefined && path.startsWith(this.blockedPath);
+    return isBlocked ? new Promise(() => {}) : browser.waitFor(this.sendFromPage(path, init));
   }
 
   private async sendFromPage(path: string, init?: RequestInit): Promise<Response> {

@@ -128,6 +128,13 @@ export class Browser {
       .map((element) => element.ariaLabel ?? toText(element));
   }
 
+  listStatuses(): string[] {
+    return screen
+      .queryAllByRole("status")
+      .map(toText)
+      .filter((text) => text !== "");
+  }
+
   isOn(label: string): boolean {
     return screen.getByRole("switch", { name: label }).ariaChecked === "true";
   }

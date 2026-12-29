@@ -45,7 +45,7 @@ const ROLES: RoleOption<Role>[] = [
 type PeopleRolesProps = { repository: string | null };
 
 type Change = { login: string; save: () => Promise<unknown> } & (
-  | { part: "person" }
+  | { part: "approval" | "removal" }
   | { part: "automatic reviews"; isOn: boolean }
   | { part: "role"; role: Role | null }
 );
@@ -60,7 +60,6 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
   const fixedAdmins = admins.filter((login) => !chosenAdmins.includes(login));
   const others = approved.filter(({ login }) => !fixedAdmins.includes(login));
   const isEverywhere = repository === null;
-  const isAdding = change?.part === "person" && !others.some(({ login }) => login === change.login);
 
   return (
     <section className="mt-12">
@@ -76,9 +75,9 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
             return !fixedAdmins.includes(login) && !approved.some((person) => person.id === id);
           })}
           isLocked={isPending}
-          wait={isAdding ? "Saving…" : isLoading ? "Loading…" : null}
+          wait={change?.part === "approval" ? "Saving…" : isLoading ? "Loading…" : null}
           onAdd={(login, options) => {
-            mutate({ login, part: "person", save: () => approvePerson(login) }, options);
+            mutate({ login, part: "approval", save: () => approvePerson(login) }, options);
           }}
         />
       )}
@@ -171,10 +170,10 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
                           disabled={isPending}
                           onClick={() => {
                             const save = () => removeApproval(approval);
-                            mutate({ login, part: "person", save });
+                            mutate({ login, part: "removal", save });
                           }}
                         >
-                          {change?.part === "person" && change.login === login ? (
+                          {change?.part === "removal" && change.login === login ? (
                             <Spinner label="Saving…" />
                           ) : (
                             <TrashIcon />

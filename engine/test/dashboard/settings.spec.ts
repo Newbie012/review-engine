@@ -345,6 +345,62 @@ describe("settings", () => {
     ]);
   });
 
+  it("should say that it's saving while it adds a person, also one who's listed", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a person", text: "dana" });
+    await driver.chooseOnPage("Add dana from GitHub");
+
+    // ASSERT
+    expect(driver.listPageStatuses()).toEqual(["Saving…"]);
+    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "", "Based on GitHub", ""]);
+  });
+
+  it("should say that it's loading the names", async ({ driver }) => {
+    // ARRANGE
+    driver.blockCandidates();
+
+    // ACT
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ASSERT
+    expect(driver.listPageStatuses()).toEqual(["Loading…"]);
+  });
+
+  it("should turn on the reviews of someone's own PRs at once", async ({ driver }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
+    await driver.openPage({ person, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.pressOnPage("Review my PRs automatically");
+
+    // ASSERT
+    expect(driver.listPageStatuses()).toEqual(["Saving…"]);
+    expect(driver.isSwitchedOn("Review my PRs automatically")).toBe(true);
+  });
+
+  it("should show a new role for one repository at once", async ({ driver }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    await driver.openPage({ person: driver.admin, path: "/settings?repository=acme/shop" });
+    driver.blockServer();
+
+    // ACT
+    await driver.selectOnPage({ label: "Role of dana", option: "Repo manager" });
+
+    // ASSERT
+    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "Repo manager Saving…"]);
+  });
+
   it("should say what each role can do", async ({ driver }) => {
     // ARRANGE
     driver.createApproval(driver.createPerson({ login: "dana" }));
