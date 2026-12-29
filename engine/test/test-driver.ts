@@ -713,6 +713,10 @@ export class TestDriver {
     return this.getBrowser().listLocks();
   }
 
+  isSwitchedOn(label: string): boolean {
+    return this.getBrowser().isOn(label);
+  }
+
   listPageFields(): FieldTestModel[] {
     return this.getBrowser().listFields();
   }

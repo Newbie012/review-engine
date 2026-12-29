@@ -1,17 +1,20 @@
 import { Select } from "@base-ui/react/select";
 import { CaretDownIcon, CheckIcon, type Icon } from "@phosphor-icons/react";
+import { Spinner } from "@/components/spinner";
 
 type ChoiceProps<T> = {
   label: string;
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; text?: string }[];
   icon?: Icon;
   isLocked?: boolean;
+  isSaving?: boolean;
   onChange: (value: T) => void;
 };
 
 export function Choice<T extends string | number | null>(props: ChoiceProps<T>) {
-  const { label, value, options, icon: ChoiceIcon, isLocked = false, onChange } = props;
+  const { label, value, options, icon: ChoiceIcon, onChange } = props;
+  const { isLocked = false, isSaving = false } = props;
 
   return (
     <Select.Root
@@ -26,7 +29,11 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
       >
         {ChoiceIcon !== undefined && <ChoiceIcon aria-hidden className="size-4 shrink-0" />}
         <Select.Value className="truncate" />
-        <CaretDownIcon aria-hidden className="size-3.5 shrink-0" />
+        {isSaving ? (
+          <Spinner label="Saving…" />
+        ) : (
+          <CaretDownIcon aria-hidden className="size-3.5 shrink-0" />
+        )}
       </Select.Trigger>
       <Select.Portal>
         <Select.Positioner
@@ -43,7 +50,14 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                   value={option.value}
                   className="flex cursor-pointer items-center justify-between gap-6 rounded-lg px-3 py-2 outline-none select-none data-highlighted:bg-foreground/8"
                 >
-                  <Select.ItemText>{option.label}</Select.ItemText>
+                  <span className="grid max-w-72">
+                    <Select.ItemText>{option.label}</Select.ItemText>
+                    {option.text !== undefined && (
+                      <span className="text-xs text-pretty text-muted-foreground">
+                        {option.text}
+                      </span>
+                    )}
+                  </span>
                   <Select.ItemIndicator>
                     <CheckIcon className="size-3.5" />
                   </Select.ItemIndicator>
