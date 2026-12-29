@@ -5,10 +5,11 @@ import { isAdmin, isAllowedIn, isOptedIn, listAdmins } from "../settings/people.
 import { type Action, can, type Role } from "../settings/roles.ts";
 import type { Person, SettingsFile } from "../settings/settings.ts";
 import { openAccounts } from "./accounts.ts";
-import type { DashboardData, OpenPull } from "./dashboard-data.ts";
+import type { Candidate, DashboardData, OpenPull } from "./dashboard-data.ts";
 import { filterData } from "./filter-data.ts";
 import { findRole } from "./find-role.ts";
 import { HomeRepository } from "./home-repository.ts";
+import { findCandidates } from "./find-candidates.ts";
 
 type Visit = { app: App; appInfo: AppInfo; person: Person };
 
@@ -51,7 +52,7 @@ export class Insider {
   }
 
   async saveOptIn(isOn: boolean) {
-    await this.home.saveOptIn(this.person, isOn);
+    await this.home.saveOptIn({ person: this.person, isOn, changedBy: this.person });
   }
 
   async openRepository(repository: string, action: Action) {
@@ -66,6 +67,17 @@ export class Insider {
 
     requireRole(role, action);
     return { github, home: this.home };
+  }
+
+  async listCandidates(): Promise<Candidate[]> {
+    requireRole(this.isAdmin ? "admin" : null, "approve people");
+    const installed = await this.mapInstalled();
+
+    const people = await Promise.all(
+      [...installed].map(([repository, github]) => findCandidates(github, repository)),
+    );
+
+    return [...new Map(people.flat().map((person) => [person.id, person])).values()];
   }
 
   async readDashboard(): Promise<DashboardData> {

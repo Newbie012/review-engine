@@ -60,7 +60,7 @@ describe("what an approved person can see", () => {
     },
   );
 
-  it("should not have who else is approved", async ({ driver }) => {
+  it("should not have who else is approved or opted in", async ({ driver }) => {
     // ARRANGE
     await signInWithAccess({ driver, access: "admin" });
 
@@ -69,6 +69,7 @@ describe("what an approved person can see", () => {
 
     // ASSERT
     expect(settings.approved).toBeUndefined();
+    expect(settings.optedIn).toBeUndefined();
   });
 
   it("should be the whole memory of a repository that they can edit", async ({ driver }) => {
@@ -208,8 +209,8 @@ describe("a role that an admin chose", () => {
 
   it("should leave nothing behind when it's taken back", async ({ driver }) => {
     // ARRANGE
-    const { login, id, kind } = driver.createPerson({ login: "dana" });
-    const person = { login, id, kind };
+    const person = driver.createPerson({ login: "dana" });
+    const { login, id } = person;
     driver.createApproval({ login, id, role: "viewer", repositoryRoles: { [shop]: "manager" } });
 
     // ACT

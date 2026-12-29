@@ -60,7 +60,25 @@ describe("automatic reviews of someone's own PRs", () => {
     expect(driver.listCommits()).toEqual([]);
   });
 
-  it("should not come back with a new approval", async ({ driver }) => {
+  it("should start with the approval, and stay off when an admin approves them again", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    await driver.signIn({ person: driver.admin });
+
+    // ACT
+    await driver.approvePerson(person);
+    const added = driver.listOptIns();
+    await driver.saveOptInOf({ person, isOptedIn: false });
+    await driver.approvePerson(person);
+
+    // ASSERT
+    expect(added).toContainEqual({ login: "dana", id: person.id });
+    expect(driver.listOptIns()).not.toContainEqual({ login: "dana", id: person.id });
+  });
+
+  it("should end with the approval", async ({ driver }) => {
     // ARRANGE
     const person = driver.createPerson({ login: "dana" });
     driver.createApproval(person);
@@ -69,12 +87,49 @@ describe("automatic reviews of someone's own PRs", () => {
 
     // ACT
     await driver.removeApproval(person);
-    await driver.approvePerson(person);
-    await driver.signIn({ person });
-    const { isOptedIn } = await driver.readDashboard();
 
     // ASSERT
-    expect(isOptedIn).toBe(false);
+    expect(driver.listOptIns()).not.toContainEqual({ login: "dana", id: person.id });
+  });
+
+  it("should let an admin turn it on for someone, without saving their role twice", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval({ ...person, role: "developer" });
+    await driver.signIn({ person: driver.admin });
+
+    // ACT
+    const response = await driver.saveOptInOf({ person, isOptedIn: true });
+
+    // ASSERT
+    expect(response.status).toBe(200);
+    expect(driver.listOptIns().at(-1)).toEqual({ login: "dana", id: person.id });
+
+    expect(driver.listCommits()).toMatchObject([
+      { message: "Turn on automatic reviews for dana", author: toCommitAuthor(driver.admin) },
+    ]);
+  });
+
+  it("should refuse someone who isn't an admin, and a person who isn't approved", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    const stranger = driver.createPerson({ login: "noam" });
+    driver.createApproval(person);
+
+    // ACT
+    await driver.signIn({ person });
+    const byInsider = await driver.saveOptInOf({ person, isOptedIn: true });
+    const list = await driver.readCandidates();
+    await driver.signIn({ person: driver.admin });
+    const ofStranger = await driver.saveOptInOf({ person: stranger, isOptedIn: true });
+
+    // ASSERT
+    expect([byInsider.status, list.status, ofStranger.status]).toEqual([403, 403, 404]);
+    expect(driver.listCommits()).toEqual([]);
   });
 
   it("should refuse anything but on or off", async ({ driver }) => {

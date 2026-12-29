@@ -4,7 +4,7 @@
 
 You need an approval from an admin, and to be a [developer](#who-can-do-what) in the repository. That follows from write access, unless an admin chose another role.
 
-- **For all your PRs:** opt in, under Settings in the dashboard. Drafts wait until they're ready.
+- **For all your PRs:** automatic reviews are on once an admin adds you. Turn them off or on again under Settings in the dashboard. Drafts wait until they're ready.
 - **For one PR:** add the app's label, tag the app in a comment, such as `@name have a look`, or press `Review` in the dashboard.
 
 Three things stop a review:
@@ -33,7 +33,7 @@ Three things stop a review:
 
 ## Who can do what
 
-An admin lets people in, under Settings in the dashboard. After that, your role in each repository follows from your access on GitHub:
+An admin adds people under Settings in the dashboard, and can turn their automatic reviews on and off there. After that, your role in each repository follows from your access on GitHub:
 
 | Your access       | Your role    | What you can do                                                                                    |
 | ----------------- | ------------ | -------------------------------------------------------------------------------------------------- |

@@ -132,6 +132,8 @@ type AddedFile = { repository: string; path: string; text: string };
 
 type ChosenOption = { label: string; option: string };
 
+type OptInForm = { person: PersonTestModel; isOptedIn: unknown };
+
 type RoleForm = { person: PersonTestModel; repository: string | null; role: string | null };
 
 type RepositorySettings = { repository: string; changes: Partial<SettingsTestModel> };
@@ -509,6 +511,19 @@ export class TestDriver {
     });
   }
 
+  saveOptInOf({ person, isOptedIn }: OptInForm): Promise<Response> {
+    return this.sendRequest({
+      method: "PUT",
+      path: `/api/approvals/${person.id}/opt-in`,
+      body: { isOptedIn },
+      origin: app.site,
+    });
+  }
+
+  readCandidates(): Promise<Response> {
+    return this.sendRequest({ path: "/api/candidates" });
+  }
+
   approvePerson({ login }: Pick<PersonTestModel, "login">): Promise<Response> {
     return this.sendRequest({
       method: "POST",
@@ -656,6 +671,10 @@ export class TestDriver {
     await this.getBrowser().write(label, text);
   }
 
+  async typeOnPage(keys: string) {
+    await this.getBrowser().type(keys);
+  }
+
   async selectOnPage({ label, option }: ChosenOption) {
     await this.getBrowser().select(label, option);
   }
@@ -668,6 +687,14 @@ export class TestDriver {
     await this.pressOnPage("Search");
     await this.writeOnPage({ label: "Search", text });
     return this.getBrowser().listResults();
+  }
+
+  listPageOptions(): string[] {
+    return this.getBrowser().listResults();
+  }
+
+  async chooseOnPage(option: string) {
+    await this.getBrowser().choose(option);
   }
 
   readPage(): string {

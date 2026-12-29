@@ -47,11 +47,13 @@ function SharedSettings() {
         isLocked={!can("change the default settings")}
         onSave={saveDefaults}
       />
-      <OptIn />
       {can("approve people") ? (
         <PeopleRoles repository={null} />
       ) : (
-        <Section title="Admins" text={`${admins.join(", ")}. They can do everything here.`} />
+        <>
+          <OptIn />
+          <Section title="Admins" text={`${admins.join(", ")}. They can do everything here.`} />
+        </>
       )}
     </>
   );

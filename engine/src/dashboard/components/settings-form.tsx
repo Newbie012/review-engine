@@ -56,7 +56,7 @@ export function SettingsForm({
       <div className="divide-y">
         <Row
           title="Review every PR"
-          text={`As soon as it opens, also from a bot. Drafts wait, and so do forks, unless their author is an admin or a developer. When this is off, it only does this for people who turned it on for their own PRs. For any other PR, add the label or tag @${app.name}.`}
+          text={`As soon as it opens, also from a bot. Drafts wait, and so do forks, unless their author is an admin or a developer. When this is off, it only does this for people with automatic reviews. For any other PR, add the label or tag @${app.name}.`}
           {...toRowProps("reviewEveryPull")}
         >
           {(id) => {

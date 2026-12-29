@@ -61,9 +61,19 @@ export class Browser {
     await this.waitUntilQuiet();
   }
 
+  async type(keys: string) {
+    await this.keyboard.keyboard(keys);
+    await this.waitUntilQuiet();
+  }
+
   async select(label: string, option: string) {
     await this.press(label);
-    await this.keyboard.click(screen.getByRole("option", { name: option }));
+    await this.choose(option);
+  }
+
+  async choose(option: string) {
+    const isNamed = (_: string, element: Element) => toText(element) === option;
+    await this.keyboard.click(screen.getByRole("option", { name: isNamed }));
     await this.waitUntilQuiet();
   }
 
@@ -109,9 +119,9 @@ export class Browser {
   }
 
   listLocks(): string[] {
-    return ["combobox", "button"]
+    return ["combobox", "switch", "button"]
       .flatMap((role) => screen.queryAllByRole(role))
-      .filter((element) => element.matches(":disabled, [aria-disabled=true]"))
+      .filter((element) => element.matches(":disabled, [aria-disabled=true], [readonly]"))
       .map((element) => element.ariaLabel ?? toText(element));
   }
 

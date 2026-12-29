@@ -2,6 +2,7 @@ export interface PersonTestModel {
   login: string;
   id: number;
   kind: "User" | "Organization" | "Bot";
+  name: string | null;
 }
 
 export interface ApprovalTestModel extends Pick<PersonTestModel, "login" | "id"> {
@@ -10,7 +11,7 @@ export interface ApprovalTestModel extends Pick<PersonTestModel, "login" | "id">
 }
 
 export function generatePersonTestModel(overrides?: Partial<PersonTestModel>): PersonTestModel {
-  return { login: "stranger", id: 1, kind: "User", ...overrides };
+  return { login: "stranger", id: 1, kind: "User", name: null, ...overrides };
 }
 
 export type AccessTestModel = "none" | "read" | "triage" | "write" | "maintain" | "admin";

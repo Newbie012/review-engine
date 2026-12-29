@@ -82,6 +82,10 @@ const ISSUE = `${REPOSITORY}/issues/:number{[0-9]+}`;
 
 type Dispatch = { ref: string; inputs: Record<string, string> };
 
+type CollaboratorQuestion = { owner: string; repo: string; cursor?: string | null };
+
+type GraphQlQuestion = { query: string; variables: CollaboratorQuestion };
+
 type TokenQuestion = { state: GitHubState; c: Context; account: string };
 
 type NewReview = { body: string; comments: { path: string; line: number; body: string }[] };
@@ -282,11 +286,17 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
   const files = new HomeFiles(state);
 
   github.post("/graphql", async (c) => {
+    const { query, variables } = await c.req.json<GraphQlQuestion>();
+
+    if (query.includes("collaborators")) {
+      return isTokenOfOther({ state, c, account: variables.owner })
+        ? toNotFound(c)
+        : c.json({ data: { repository: readCollaborators(state, variables) } });
+    }
+
     if (isTokenOfOther({ state, c, account: toOwner(app.home) })) {
       return toNotFound(c);
     }
-
-    const { query } = await c.req.json<{ query: string }>();
 
     if (query.includes("resolveReviewThread")) {
       return c.json({ data: resolveThread(state, query) });
@@ -591,6 +601,23 @@ function findPull(state: GitHubState, c: Context): PullState {
 
 function toPullName(c: Context): PullNameTestModel {
   return { repository: toName(c), number: Number(c.req.param("number")) };
+}
+
+function readCollaborators(state: GitHubState, { owner, repo, cursor }: CollaboratorQuestion) {
+  const size = 2;
+  const repository = state.repositories.find(({ name }) => name === `${owner}/${repo}`);
+  const people = state.people.filter(({ id }) => repository?.access.has(id));
+  const start = Number(cursor ?? 0);
+  const end = start + size;
+
+  return {
+    collaborators: {
+      nodes: people
+        .slice(start, end)
+        .map(({ login, id, name }) => ({ login, databaseId: id, name })),
+      pageInfo: { hasNextPage: end < people.length, endCursor: String(end) },
+    },
+  };
 }
 
 function isTokenOfOther({ state, c, account }: TokenQuestion): boolean {

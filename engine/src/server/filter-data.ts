@@ -21,6 +21,7 @@ export function filterData({ data, activeRuns, login, isAdmin, roles }: Unfilter
         return canIn(repository, "change the repository's settings");
       }),
       approved: can(everywhere, "approve people") ? settings.approved : undefined,
+      optedIn: can(everywhere, "approve people") ? settings.optedIn : undefined,
     },
     runs: runs
       .filter(({ repository }) => canIn(repository, "see reviews"))

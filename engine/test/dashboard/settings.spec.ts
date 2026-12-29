@@ -130,18 +130,107 @@ describe("settings", () => {
     await driver.openPage({ person: driver.admin, path: "/settings" });
 
     // ACT
-    await driver.writeOnPage({ label: "GitHub username", text: "@some-one" });
-    await driver.pressOnPage("Approve");
+    await driver.writeOnPage({ label: "Add a person", text: "@some-one" });
+    await driver.chooseOnPage("Add some-one from GitHub");
     const people = driver.readPageTable("People");
     const approved = await driver.listApprovals();
     await driver.pressOnPage("Remove some-one");
     const left = await driver.listApprovals();
 
     // ASSERT
-    expect(people.at(-1)).toEqual(["some-one", "From GitHub", "Remove"]);
+    expect(people.at(-1)).toEqual(["some-one", "", "From GitHub", ""]);
     expect(approved).toEqual([{ login: "some-one", id: person.id }]);
     expect(driver.readPageTable("People")).toHaveLength(2);
     expect(left).toEqual([]);
+  });
+
+  it("should find people by their name or username, and add the one that's chosen", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const dana = driver.createPerson({ login: "dkatz", name: "Dana Katz" });
+    const names = ["adana", "dana", "noam"];
+    const others = names.map((login) => driver.createPerson({ login }));
+    driver.createRepository({ name: "acme/docs" });
+
+    for (const person of [dana, ...others]) {
+      driver.setAccess({ person, repository: "acme/shop", access: "write" });
+      driver.setAccess({ person, repository: "acme/docs", access: "read" });
+    }
+
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a person", text: "@DKA" });
+    const found = driver.listPageOptions();
+    await driver.chooseOnPage("dkatz Dana Katz");
+    const people = driver.readPageTable("People");
+    await driver.writeOnPage({ label: "Add a person", text: "dana" });
+    const left = driver.listPageOptions();
+
+    // ASSERT
+    expect(found).toEqual(["dkatz Dana Katz", "Add DKA from GitHub"]);
+    expect(left).toEqual(["dana", "adana"]);
+    expect(people.at(-1)).toEqual(["dkatz Dana Katz", "", "From GitHub", ""]);
+    expect(driver.listOptIns()).toContainEqual({ login: "dkatz", id: dana.id });
+  });
+
+  it("should only add someone with Enter after the arrow keys chose them", async ({ driver }) => {
+    // ARRANGE
+    const people = ["sam", "samuel"].map((login) => driver.createPerson({ login }));
+
+    for (const person of people) {
+      driver.setAccess({ person, repository: "acme/shop", access: "write" });
+    }
+
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a person", text: "sam" });
+    await driver.typeOnPage("{Enter}");
+    await driver.typeOnPage("u{Enter}");
+    await driver.typeOnPage("{ArrowDown}e{Enter}");
+    const before = await driver.listApprovals();
+    await driver.typeOnPage("l{ArrowDown}{Enter}");
+
+    // ASSERT
+    expect(before).toEqual([]);
+    expect(await driver.listApprovals()).toEqual([{ login: "samuel", id: people[1]?.id }]);
+  });
+
+  it("should add someone from outside the repositories with the arrow keys", async ({ driver }) => {
+    // ARRANGE
+    const sam = driver.createPerson({ login: "sam" });
+    const samuel = driver.createPerson({ login: "samuel" });
+    const noam = driver.createPerson({ login: "noam" });
+    driver.setAccess({ person: samuel, repository: "acme/shop", access: "write" });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a person", text: "sam" });
+    await driver.typeOnPage("{ArrowDown}{ArrowDown}{Enter}");
+    await driver.writeOnPage({ label: "Add a person", text: "noam" });
+    await driver.typeOnPage("{ArrowDown}{Enter}");
+    const approved = await driver.listApprovals();
+
+    // ASSERT
+    expect(approved.map(({ id }) => id)).toEqual([sam.id, noam.id]);
+  });
+
+  it("should turn automatic reviews of someone else on and off", async ({ driver }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.pressOnPage("Automatic reviews for dana");
+    const on = driver.listOptIns();
+    await driver.pressOnPage("Automatic reviews for dana");
+
+    // ASSERT
+    expect(on).toContainEqual({ login: "dana", id: person.id });
+    expect(driver.listOptIns()).not.toContainEqual({ login: "dana", id: person.id });
   });
 
   it("should choose a role for every repository, and another for one", async ({ driver }) => {
@@ -160,9 +249,9 @@ describe("settings", () => {
 
     // ASSERT
     expect(everywhere).toEqual([
-      ["Person", "Role", ""],
-      ["olivia", "Admin, from app.json", ""],
-      ["dana", "Developer", "Remove"],
+      ["Person", "Automatic reviews", "Role", ""],
+      ["olivia", "", "Admin, from app.json", ""],
+      ["dana", "", "Developer", ""],
     ]);
 
     expect(before.at(-1)).toEqual(["dana", "Developer, as everywhere"]);
@@ -190,7 +279,30 @@ describe("settings", () => {
     const locks = driver.listPageLocks();
 
     // ASSERT
-    expect(locks).toEqual(["Role of dana", "Role of sam", "Remove dana", "Remove sam", "Approve"]);
+    expect(locks).toEqual([
+      "Add a person",
+      "Role of dana",
+      "Role of sam",
+      "Automatic reviews for olivia",
+      "Automatic reviews for dana",
+      "Automatic reviews for sam",
+      "Remove dana",
+      "Remove sam",
+    ]);
+  });
+
+  it("should leave the automatic reviews of another admin from app.json to them", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval({ ...person, role: "admin" });
+
+    // ACT
+    await driver.openPage({ person, path: "/settings" });
+
+    // ASSERT
+    expect(driver.listPageLocks()).toEqual(["Automatic reviews for olivia"]);
   });
 
   it("should let an admin change an admin who was chosen here", async ({ driver }) => {
@@ -207,8 +319,8 @@ describe("settings", () => {
 
     // ASSERT
     expect(inShop.at(-1)).toEqual(["dana", "Admin, in every repository"]);
-    expect(everywhere.at(-1)).toEqual(["dana", "Admin", "Remove"]);
-    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "From GitHub", "Remove"]);
+    expect(everywhere.at(-1)).toEqual(["dana", "", "Admin", ""]);
+    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "", "From GitHub", ""]);
   });
 
   it("should tell a viewer who can change a repository's settings", async ({ driver }) => {
@@ -229,8 +341,8 @@ describe("settings", () => {
     await driver.openPage({ person: driver.admin, path: "/settings" });
 
     // ACT
-    await driver.writeOnPage({ label: "GitHub username", text: "nobody" });
-    await driver.pressOnPage("Approve");
+    await driver.writeOnPage({ label: "Add a person", text: "nobody" });
+    await driver.chooseOnPage("Add nobody from GitHub");
 
     // ASSERT
     expect(driver.readPage()).toContain("nobody isn't a person on GitHub.");
@@ -242,7 +354,7 @@ describe("settings", () => {
     driver.stopServer();
 
     // ACT
-    await driver.pressOnPage("Review my PRs automatically");
+    await driver.pressOnPage("Automatic reviews for olivia");
 
     // ASSERT
     expect(driver.readPage()).toContain("The dashboard didn't get an answer.");

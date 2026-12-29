@@ -39,6 +39,16 @@ export async function readPreparation(repository: string) {
   return response.json();
 }
 
+export async function readCandidates() {
+  const response = await api.candidates.$get();
+  return response.json();
+}
+
+export function saveOptInOf({ id }: Person, isOptedIn: boolean) {
+  const param = { id: String(id) };
+  return api.approvals[":id"]["opt-in"].$put({ param, json: { isOptedIn } });
+}
+
 export function approvePerson(login: string) {
   return api.approvals.$post({ json: { login } });
 }
