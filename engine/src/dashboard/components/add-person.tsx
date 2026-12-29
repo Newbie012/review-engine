@@ -33,7 +33,7 @@ export function AddPerson({ candidates, isLocked, onAdd }: AddPersonProps) {
       filter={null}
       value={text}
       readOnly={isLocked}
-      autoHighlight
+      autoHighlight={isKnown}
       openOnInputClick
       onValueChange={(value, { reason }) => reason !== "item-press" && setText(value)}
     >

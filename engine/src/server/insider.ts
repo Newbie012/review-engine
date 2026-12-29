@@ -9,7 +9,7 @@ import type { Candidate, DashboardData, OpenPull } from "./dashboard-data.ts";
 import { filterData } from "./filter-data.ts";
 import { findRole } from "./find-role.ts";
 import { HomeRepository } from "./home-repository.ts";
-import { listCollaborators } from "./list-collaborators.ts";
+import { findCandidates } from "./find-candidates.ts";
 
 type Visit = { app: App; appInfo: AppInfo; person: Person };
 
@@ -74,7 +74,7 @@ export class Insider {
     const installed = await this.mapInstalled();
 
     const people = await Promise.all(
-      [...installed].map(([repository, github]) => listCollaborators(github, repository)),
+      [...installed].map(([repository, github]) => findCandidates(github, repository)),
     );
 
     return [...new Map(people.flat().map((person) => [person.id, person])).values()];

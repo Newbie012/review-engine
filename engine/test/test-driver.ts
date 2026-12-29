@@ -671,6 +671,10 @@ export class TestDriver {
     await this.getBrowser().write(label, text);
   }
 
+  async pressEnterOnPage() {
+    await this.getBrowser().pressEnter();
+  }
+
   async selectOnPage({ label, option }: ChosenOption) {
     await this.getBrowser().select(label, option);
   }

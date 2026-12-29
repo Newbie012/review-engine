@@ -175,6 +175,27 @@ describe("settings", () => {
     expect(driver.listOptIns()).toContainEqual({ login: "dkatz", id: dana.id });
   });
 
+  it("should only add someone with Enter when their whole username is there", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    driver.createPerson({ login: "sam" });
+    const person = driver.createPerson({ login: "samuel" });
+    driver.setAccess({ person, repository: "acme/shop", access: "write" });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a person", text: "sam" });
+    await driver.pressEnterOnPage();
+    const before = await driver.listApprovals();
+    await driver.writeOnPage({ label: "Add a person", text: "samuel" });
+    await driver.pressEnterOnPage();
+
+    // ASSERT
+    expect(before).toEqual([]);
+    expect(await driver.listApprovals()).toEqual([{ login: "samuel", id: person.id }]);
+  });
+
   it("should turn automatic reviews of someone else on and off", async ({ driver }) => {
     // ARRANGE
     const person = driver.createPerson({ login: "dana" });
@@ -237,7 +258,30 @@ describe("settings", () => {
     const locks = driver.listPageLocks();
 
     // ASSERT
-    expect(locks).toEqual(["Role of dana", "Role of sam", "Remove dana", "Remove sam"]);
+    expect(locks).toEqual([
+      "Add a person",
+      "Role of dana",
+      "Role of sam",
+      "Automatic reviews for olivia",
+      "Automatic reviews for dana",
+      "Automatic reviews for sam",
+      "Remove dana",
+      "Remove sam",
+    ]);
+  });
+
+  it("should leave the automatic reviews of another admin from app.json to them", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval({ ...person, role: "admin" });
+
+    // ACT
+    await driver.openPage({ person, path: "/settings" });
+
+    // ASSERT
+    expect(driver.listPageLocks()).toEqual(["Automatic reviews for olivia"]);
   });
 
   it("should let an admin change an admin who was chosen here", async ({ driver }) => {

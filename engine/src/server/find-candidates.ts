@@ -1,7 +1,7 @@
 import type { Octokit } from "octokit";
 import type { Candidate } from "./dashboard-data.ts";
 
-type CollaboratorPage = {
+type CandidatePage = {
   repository: {
     collaborators: { nodes: { login: string; databaseId: number; name: string | null }[] } | null;
   };
@@ -18,9 +18,9 @@ const QUERY = `
   }
 `;
 
-export async function listCollaborators(github: Octokit, repository: string): Promise<Candidate[]> {
+export async function findCandidates(github: Octokit, repository: string): Promise<Candidate[]> {
   const [owner = "", repo = ""] = repository.split("/");
-  const page = await github.graphql.paginate<CollaboratorPage>(QUERY, { owner, repo });
+  const page = await github.graphql.paginate<CandidatePage>(QUERY, { owner, repo });
 
   return (page.repository.collaborators?.nodes ?? []).map(({ login, databaseId, name }) => {
     return { login, id: databaseId, name };

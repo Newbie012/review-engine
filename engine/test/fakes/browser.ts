@@ -61,6 +61,11 @@ export class Browser {
     await this.waitUntilQuiet();
   }
 
+  async pressEnter() {
+    await this.keyboard.keyboard("{Enter}");
+    await this.waitUntilQuiet();
+  }
+
   async select(label: string, option: string) {
     await this.press(label);
     await this.choose(option);
@@ -114,9 +119,9 @@ export class Browser {
   }
 
   listLocks(): string[] {
-    return ["combobox", "button"]
+    return ["combobox", "switch", "button"]
       .flatMap((role) => screen.queryAllByRole(role))
-      .filter((element) => element.matches(":disabled, [aria-disabled=true]"))
+      .filter((element) => element.matches(":disabled, [aria-disabled=true], [readonly]"))
       .map((element) => element.ariaLabel ?? toText(element));
   }
 

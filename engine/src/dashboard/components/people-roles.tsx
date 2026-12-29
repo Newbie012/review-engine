@@ -43,7 +43,7 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
       <h2>People</h2>
       <p className="text-pretty text-muted-foreground">
         {isEverywhere
-          ? "Only these people can open this dashboard and start reviews. With automatic reviews, each PR they open gets one, unless it's a draft."
+          ? "Only these people can open this dashboard and start reviews. With automatic reviews, each PR they open gets one, unless it's a draft. That works in repositories where they're a developer or more."
           : `Their role in ${repository}, instead of the one for every repository.`}
       </p>
       {isEverywhere && (
