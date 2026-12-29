@@ -61,8 +61,8 @@ export class Browser {
     await this.waitUntilQuiet();
   }
 
-  async pressEnter() {
-    await this.keyboard.keyboard("{Enter}");
+  async type(keys: string) {
+    await this.keyboard.keyboard(keys);
     await this.waitUntilQuiet();
   }
 

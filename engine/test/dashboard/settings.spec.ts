@@ -175,25 +175,27 @@ describe("settings", () => {
     expect(driver.listOptIns()).toContainEqual({ login: "dkatz", id: dana.id });
   });
 
-  it("should only add someone with Enter when their whole username is there", async ({
-    driver,
-  }) => {
+  it("should only add someone with Enter after the arrow keys chose them", async ({ driver }) => {
     // ARRANGE
-    driver.createPerson({ login: "sam" });
-    const person = driver.createPerson({ login: "samuel" });
-    driver.setAccess({ person, repository: "acme/shop", access: "write" });
+    const people = ["sam", "samuel"].map((login) => driver.createPerson({ login }));
+
+    for (const person of people) {
+      driver.setAccess({ person, repository: "acme/shop", access: "write" });
+    }
+
     await driver.openPage({ person: driver.admin, path: "/settings" });
 
     // ACT
     await driver.writeOnPage({ label: "Add a person", text: "sam" });
-    await driver.pressEnterOnPage();
+    await driver.typeOnPage("{Enter}");
+    await driver.typeOnPage("u{Enter}");
+    await driver.typeOnPage("{ArrowDown}e{Enter}");
     const before = await driver.listApprovals();
-    await driver.writeOnPage({ label: "Add a person", text: "samuel" });
-    await driver.pressEnterOnPage();
+    await driver.typeOnPage("l{ArrowDown}{Enter}");
 
     // ASSERT
     expect(before).toEqual([]);
-    expect(await driver.listApprovals()).toEqual([{ login: "samuel", id: person.id }]);
+    expect(await driver.listApprovals()).toEqual([{ login: "samuel", id: people[1]?.id }]);
   });
 
   it("should turn automatic reviews of someone else on and off", async ({ driver }) => {
