@@ -17,6 +17,8 @@ export function AddPerson({ candidates, isLocked, onAdd }: AddPersonProps) {
   const typed = toLogin(text);
   const found = searchCandidates(candidates, typed);
   const isKnown = found.some(({ login }) => login.toLowerCase() === typed.toLowerCase());
+  const isFromOutside = typed !== "" && !isKnown;
+  const logins = found.map(({ login }) => login);
 
   const addItem = (login: string) => {
     return {
@@ -29,7 +31,7 @@ export function AddPerson({ candidates, isLocked, onAdd }: AddPersonProps) {
 
   return (
     <Autocomplete.Root
-      items={found}
+      items={isFromOutside ? [...logins, typed] : logins}
       filter={null}
       value={text}
       readOnly={isLocked}
@@ -52,7 +54,7 @@ export function AddPerson({ candidates, isLocked, onAdd }: AddPersonProps) {
                   </Autocomplete.Item>
                 );
               })}
-              {typed !== "" && !isKnown && (
+              {isFromOutside && (
                 <Autocomplete.Item {...addItem(typed)}>
                   <UserPlusIcon aria-hidden className="mx-1.5 size-4 shrink-0" />
                   <span className="truncate">

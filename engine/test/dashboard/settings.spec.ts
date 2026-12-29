@@ -198,6 +198,25 @@ describe("settings", () => {
     expect(await driver.listApprovals()).toEqual([{ login: "samuel", id: people[1]?.id }]);
   });
 
+  it("should add someone from outside the repositories with the arrow keys", async ({ driver }) => {
+    // ARRANGE
+    const sam = driver.createPerson({ login: "sam" });
+    const samuel = driver.createPerson({ login: "samuel" });
+    const noam = driver.createPerson({ login: "noam" });
+    driver.setAccess({ person: samuel, repository: "acme/shop", access: "write" });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a person", text: "sam" });
+    await driver.typeOnPage("{ArrowDown}{ArrowDown}{Enter}");
+    await driver.writeOnPage({ label: "Add a person", text: "noam" });
+    await driver.typeOnPage("{ArrowDown}{Enter}");
+    const approved = await driver.listApprovals();
+
+    // ASSERT
+    expect(approved.map(({ id }) => id)).toEqual([sam.id, noam.id]);
+  });
+
   it("should turn automatic reviews of someone else on and off", async ({ driver }) => {
     // ARRANGE
     const person = driver.createPerson({ login: "dana" });
