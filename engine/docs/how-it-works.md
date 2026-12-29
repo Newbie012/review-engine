@@ -4,7 +4,7 @@
 2. The server checks who asked, and starts the `Review` workflow in this repository.
 3. The workflow checks who added the label, runs Claude with [instructions.md](../src/review/instructions.md), and posts the result to the PR.
 
-Claude continues the same session for each review of a PR, so it still knows what it said before. After a merge, the workflow runs once more, to learn from the PR. When the memory changed in the meantime, for example because two PRs were merged at once, it learns again from the newest one, in a new session. PRs from forks have neither.
+Claude continues the same session for each review of a PR, so it still knows what it said before. When that session can't go on, the same run starts a new one. After a merge, the workflow runs once more, to learn from the PR. When the memory changed in the meantime, for example because two PRs were merged at once, it learns again from the newest one, in a new session. PRs from forks have neither.
 
 ## What it checks
 
