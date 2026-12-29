@@ -128,7 +128,7 @@ jobs:
     needs: start
     if: needs.start.outputs.is-fork == 'false' && contains(fromJSON('["review", "reply", "learn"]'), needs.start.outputs.mode)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 85
     concurrency:
       group: ${{ inputs.owner }}/${{ inputs.repository }}#${{ inputs.number }}
       cancel-in-progress: ${{ needs.start.outputs.mode == 'review' }}
@@ -210,11 +210,12 @@ jobs:
 
       - id: claude
         if: steps.answer.outputs.is-answered != 'true'
+        continue-on-error: true
         timeout-minutes: 40
-        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
-        env:
+        uses: &claude-action anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env: &claude-env
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
-        with:
+        with: &claude-inputs
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.pull.outputs.token }}
@@ -232,19 +233,28 @@ jobs:
             --model claude-opus-5-6
             --allowedTools Bash,Read,Grep,Glob,Write,Edit
             --json-schema '${{ needs.start.outputs.schema }}'
-            ${{ steps.session.outputs.resume }}
+            ${{ steps.claude.outcome != 'failure' && steps.session.outputs.resume || '' }}
+      - name: Start a new session when the last one can't go on
+        id: new-session
+        if: steps.claude.outcome == 'failure' && steps.session.outputs.resume != ''
+        timeout-minutes: 40
+        uses: *claude-action
+        env: *claude-env
+        with: *claude-inputs
 
       - name: Write addresses in a way that GitHub doesn't take for a secret, or it drops the result
         id: result
-        if: steps.claude.outputs.structured_output != ''
+        if: steps.answer.outputs.is-answered != 'true'
         env:
-          RESULT: ${{ steps.claude.outputs.structured_output }}
-        run: echo "result=$(jq -c . <<< "$RESULT" | sed 's#://#:\\/\\/#g')" >> "$GITHUB_OUTPUT"
+          RESULT: ${{ steps.new-session.outputs.structured_output || steps.claude.outputs.structured_output }}
+        run: |
+          [ -n "$RESULT" ]
+          echo "result=$(jq -c . <<< "$RESULT" | sed 's#://#:\\/\\/#g')" >> "$GITHUB_OUTPUT"
       - name: Read what the review used
         id: usage
-        if: ${{ !cancelled() && steps.claude.outputs.execution_file != '' }}
+        if: ${{ !cancelled() && (steps.claude.outputs.execution_file != '' || steps.new-session.outputs.execution_file != '') }}
         env:
-          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+          EXECUTION_FILE: ${{ steps.new-session.outputs.execution_file || steps.claude.outputs.execution_file }}
         run: |
           jq -r '[.[] | select(.type == "result")] | last | values | {
             seconds: (.duration_ms / 1000 | round),

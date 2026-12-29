@@ -33,7 +33,7 @@ These look like mistakes, but are on purpose:
 - The server sends a tag as `reply` when the PR has the label, and adds the label when it doesn't. `review/start.ts` finds out if the PR is from a fork. Try each trigger (`review`, `again`, `reply`, `learn`) with and without the label and an earlier review, and from a fork.
 - `review/start.ts` also looks at who added the label, and a run that it skips says nothing on the PR. Try a label from each kind of person, and after they lost access.
 - A run has several jobs. What the first job reads can be older than what a later job reads. Try a comment or a push between two jobs.
-- A run resumes the PR's last session from the cache, and no test covers this. When a run is repeated or needs newer data, check in `review.yml` what Claude still has from before.
+- A run resumes the PR's last session from the cache, and no test covers this. When the session returns nothing, the step `new-session` repeats the same inputs without `--resume`. When a run is repeated or needs newer data, check in `review.yml` what Claude still has from before.
 - `review/instructions.md` is behaviour too. Look for sentences that disagree on one case, or leave out a role.
 - `review/file-patterns.ts` reads the patterns of `.gitignore` and `.gitattributes` itself. After a change, compare it with `git check-ignore --no-index` and `git check-attr`. `!` in lists and `[[:alpha:]]` may differ.
 
