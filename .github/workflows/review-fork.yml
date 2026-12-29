@@ -1,4 +1,4 @@
-name: Review a fork
+name: Review fork
 
 on:
   workflow_call:
@@ -72,7 +72,7 @@ jobs:
             /memory/contributors/${{ env.AUTHOR }}.md
             /memory/organization.md
       - &get-engine
-        name: Get the engine from the repository of this workflow, when that isn't the home
+        name: Check out engine
         if: job.workflow_repository != github.repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,7 +85,7 @@ jobs:
             /engine/actions/
             /engine/src/review/
       - &place-engine
-        name: Put it where the home would have it
+        name: Place engine
         if: job.workflow_repository != github.repository
         run: |
           echo "ENGINE=$(git -C .engine rev-parse HEAD:engine)" >> "$GITHUB_ENV"
@@ -111,11 +111,11 @@ jobs:
           head-sha: ${{ inputs.head-sha }}
           read-at: ${{ inputs.read-at }}
       - &clean
-        name: Take out what could change how Claude works
+        name: Remove Claude settings
         run: |
           find base pr -type l -delete
           find pr \( -name .claude -o -iname 'claude*.md' \) -prune -exec rm -rf {} +
-      - name: Keep only what the tests need
+      - name: Collect test files
         run: |
           mkdir -p tests/prepare tests/review
           cp -r base/.github/prepare-review tests/prepare/current || echo "This repository has no steps to prepare it."
@@ -127,6 +127,7 @@ jobs:
           path: tests
           retention-days: 1
       - &claude
+        name: Install Claude Code
         run: npm install --global @anthropic-ai/claude-code@2.1.358
       - id: read
         run: node engine/src/review/fork/read.ts
@@ -136,7 +137,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
   try:
-    name: Run the tests without any secrets
+    name: Run tests
     needs: read
     if: needs.read.outputs.draft != ''
     runs-on: ubuntu-latest
@@ -150,7 +151,7 @@ jobs:
         with:
           name: tests
       - *node
-      - name: Get the PR's code
+      - name: Check out PR
         run: |
           mkdir context
           git clone --quiet "https://github.com/$REPOSITORY" pr
@@ -159,7 +160,7 @@ jobs:
           bash get-submodules.sh pr
         env:
           HEAD_SHA: ${{ inputs.head-sha }}
-      - name: Prepare the PR's code
+      - name: Prepare PR
         if: hashFiles('prepare/current/action.yml') != ''
         continue-on-error: true
         uses: ./prepare/current

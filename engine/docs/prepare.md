@@ -6,16 +6,18 @@ The file is read from the default branch. So a PR can't change how its own revie
 
 ```yaml
 # .github/prepare-review/action.yml
-name: Prepare the rules
-description: Installs Go and builds the PR.
+name: Prepare
+description: Installs Go and builds the code.
 runs:
   using: composite
   steps:
-    - uses: actions/setup-go@v6
+    - name: Set up Go
+      uses: actions/setup-go@v6
       with:
         go-version-file: pr/go.mod
         cache-dependency-path: pr/go.sum
-    - run: go build ./...
+    - name: Build
+      run: go build ./...
       shell: bash
       working-directory: pr
 ```

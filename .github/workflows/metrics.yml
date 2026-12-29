@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the engine from the repository of this workflow, when that isn't the home
+      - name: Check out engine
         if: job.workflow_repository != github.repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +25,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /engine/src/
-      - name: Put it where the home would have it
+      - name: Place engine
         if: job.workflow_repository != github.repository
         run: |
           echo "ENGINE=$(git -C .engine rev-parse HEAD:engine)" >> "$GITHUB_ENV"
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 24
       - run: node engine/src/metrics-report/index.ts
-      - name: Save the report when it changed
+      - name: Commit report
         run: |
           git add METRICS.md
           git diff --cached --quiet && exit 0
