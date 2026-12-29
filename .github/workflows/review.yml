@@ -161,11 +161,6 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends bubblewrap socat
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-pid --ro-bind / / --proc /proc true
-      - name: Install Claude Code, because the action brings an older one
-        id: install
-        run: |
-          npm install --global @anthropic-ai/claude-code@2.1.358
-          echo "path=$(command -v claude)" >> "$GITHUB_OUTPUT"
 
       - id: pull
         uses: ./engine/actions/read-pull
@@ -217,7 +212,7 @@ jobs:
         if: steps.answer.outputs.is-answered != 'true'
         continue-on-error: true
         timeout-minutes: 40
-        uses: &claude-action anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        uses: &claude-action anthropics/claude-code-action@a1c1ca95b1c7d4bc259239f197fef687e3c00ebf # main, after v1.0.298
         env: &claude-env
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
         with: &claude-inputs
@@ -225,7 +220,6 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ steps.pull.outputs.token }}
           allowed_bots: ${{ github.actor }}
-          path_to_claude_code_executable: ${{ steps.install.outputs.path }}
           prompt: |
             Follow engine/src/review/instructions.md for ${{ env.REPOSITORY }}#${{ env.PR_NUMBER }}.
             Mode: ${{ needs.start.outputs.mode }}. Head commit: ${{ needs.start.outputs.head-sha }}.
