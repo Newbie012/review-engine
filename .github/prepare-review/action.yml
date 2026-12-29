@@ -1,5 +1,5 @@
-name: Prepare the PR reviewer
-description: Installs the PR.
+name: Setup
+description: Installs Node and packages.
 runs:
   using: composite
   steps:

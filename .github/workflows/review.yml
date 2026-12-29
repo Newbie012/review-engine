@@ -78,7 +78,7 @@ jobs:
         with:
           persist-credentials: false
       - &get-engine
-        name: Get the engine from the repository of this workflow, when that isn't the home
+        name: Check out engine
         if: job.workflow_repository != github.repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,7 +92,7 @@ jobs:
             /engine/src/review/
             /engine/src/settings/
       - &place-engine
-        name: Put it where the home would have it
+        name: Place engine
         if: job.workflow_repository != github.repository
         run: |
           echo "ENGINE=$(git -C .engine rev-parse HEAD:engine)" >> "$GITHUB_ENV"
@@ -155,7 +155,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Let Claude run commands in a sandbox
+      - name: Install sandbox
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends bubblewrap socat
@@ -172,7 +172,7 @@ jobs:
           number: ${{ inputs.number }}
           head-sha: ${{ needs.start.outputs.head-sha }}
           read-at: ${{ needs.start.outputs.read-at }}
-      - name: See if a review that just ended already read the comment
+      - name: Check for existing answer
         id: answer
         if: needs.start.outputs.mode == 'reply'
         run: node engine/src/review/find-answer.ts
@@ -180,17 +180,17 @@ jobs:
           APP_SLUG: ${{ steps.pull.outputs.app-slug }}
           COMMENTED_AT: ${{ inputs.commented-at }}
           GH_TOKEN: ${{ steps.pull.outputs.token }}
-      - name: Take out what belongs to other repositories, also from git
+      - name: Clean up workspace
         run: |
           rm -rf .git settings.json
           git init --quiet
           git remote add origin "https://github.com/$REPOSITORY"
 
-      - name: Find the steps that prepare this repository
+      - name: Find setup
         run: |
           mkdir -p prepare
           cp -r base/.github/prepare-review prepare/current || echo "This repository has none."
-      - name: Prepare the PR's code
+      - name: Set up PR
         id: prepare
         if: needs.start.outputs.mode != 'learn' && steps.answer.outputs.is-answered != 'true' && hashFiles('prepare/current/action.yml') != ''
         continue-on-error: true
@@ -201,14 +201,15 @@ jobs:
           path: ~/.claude/projects
           key: ${{ env.REPOSITORY }}-${{ env.PR_NUMBER }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ env.REPOSITORY }}-${{ env.PR_NUMBER }}-
-      - name: Find the session of the last review
+      - name: Find last session
         id: session
         if: inputs.earlier-tries == '0'
         run: |
           find ~/.claude/projects -maxdepth 2 -name "*.jsonl" -printf "%T@ %f\n" 2>/dev/null |
             sort -rn | sed -nE '1s/^[^ ]+ (.+)\.jsonl$/resume=--resume \1/p' >> "$GITHUB_OUTPUT"
 
-      - id: claude
+      - name: Run Claude
+        id: claude
         if: steps.answer.outputs.is-answered != 'true'
         continue-on-error: true
         timeout-minutes: 40
@@ -234,7 +235,7 @@ jobs:
             --allowedTools Bash,Read,Grep,Glob,Write,Edit
             --json-schema '${{ needs.start.outputs.schema }}'
             ${{ steps.claude.outcome != 'failure' && steps.session.outputs.resume || '' }}
-      - name: Start a new session when the last one can't go on
+      - name: Run Claude in a new session
         id: new-session
         if: steps.claude.outcome == 'failure' && steps.session.outputs.resume != ''
         timeout-minutes: 40
@@ -242,7 +243,7 @@ jobs:
         env: *claude-env
         with: *claude-inputs
 
-      - name: Write addresses in a way that GitHub doesn't take for a secret, or it drops the result
+      - name: Save result
         id: result
         if: steps.answer.outputs.is-answered != 'true'
         env:
@@ -250,7 +251,7 @@ jobs:
         run: |
           [ -n "$RESULT" ]
           echo "result=$(jq -c . <<< "$RESULT" | sed 's#://#:\\/\\/#g')" >> "$GITHUB_OUTPUT"
-      - name: Read what the review used
+      - name: Save usage
         id: usage
         if: ${{ !cancelled() && (steps.claude.outputs.execution_file != '' || steps.new-session.outputs.execution_file != '') }}
         env:
@@ -333,7 +334,7 @@ jobs:
           EARLIER_TRIES: ${{ inputs.earlier-tries }}
           MEMORY_PARTS: ${{ needs.start.outputs.memory-parts }}
           STARTED_BY: ${{ inputs.started-by }}
-      - name: Find the version of the engine
+      - name: Find engine version
         id: engine
         if: ${{ !cancelled() }}
         run: echo "hash=${ENGINE:-$(git rev-parse HEAD:engine)}" >> "$GITHUB_OUTPUT"
