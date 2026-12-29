@@ -42,7 +42,7 @@ An admin adds people under Settings in the dashboard, and can turn their automat
 | Write             | Developer    | Also start and continue reviews, and talk to the reviewer                                          |
 | Maintain or admin | Repo manager | Also see costs, and see and change its settings and memory. The reviewer learns from your comments |
 
-An admin can choose another role for you, for every repository or for one. The one for a repository counts first. A role never opens a repository that you can't open on GitHub, unless you're an admin. The choices are saved in [settings.json](../../settings.json), as `role` and `repositoryRoles` of each person in `approved`.
+An admin can choose another role for you, for every repository or for one. The one for a repository counts first. A role never opens a repository that you can't open on GitHub, unless you're an admin. Archived repositories aren't in the list of repositories, but their old reviews stay. The choices are saved in [settings.json](../../settings.json), as `role` and `repositoryRoles` of each person in `approved`.
 
 Everyone sees the default settings, and what the reviewer remembers about their own PRs. Admins see and change everything. The `admins` in [app.json](../../app.json) stay admins, whatever someone chooses in the dashboard.
 

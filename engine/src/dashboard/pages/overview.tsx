@@ -28,7 +28,7 @@ export function OverviewPage() {
 
   const allRuns = data.runs.filter(isSelected);
   const runs = allRuns.filter(({ finishedAt }) => isWithin(finishedAt, period));
-  const shown = selected === undefined ? data.repositories : [selected];
+  const shown = selected === undefined ? Object.keys(data.roles) : [selected];
   const canSeeCost = shown.some((repository) => can("see cost", repository));
   const paidRuns = allRuns.filter(({ repository }) => can("see cost", repository));
 

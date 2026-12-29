@@ -55,6 +55,50 @@ describe("pull requests", () => {
     ]);
   });
 
+  it("should not offer an archived repository, and keep its reviews", async ({ driver }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
+    driver.createRepository({ name: "acme/old", isArchived: true });
+    driver.setAccess({ person, repository: "acme/old", access: "read" });
+    driver.setAccess({ person, repository: "acme/shop", access: "read" });
+    driver.createPull({ repository: "acme/old", number: 5 });
+    driver.createMetrics({ repository: "acme/old", number: 6 });
+
+    // ACT
+    await driver.openPage({ person, path: "/pulls" });
+    const open = driver.listPageItems();
+    await driver.pressOnPage("Closed");
+    const closed = driver.listPageItems();
+    await driver.pressOnPage("Repository");
+
+    // ASSERT
+    expect(open).toEqual([]);
+    expect(closed).toEqual([expect.stringContaining("old#6")]);
+    expect(driver.listPageOptions()).toEqual(["All repositories", "shop"]);
+  });
+
+  it("should show the old reviews to someone with only an archived repository", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
+    driver.createRepository({ name: "acme/old", isArchived: true });
+    driver.setAccess({ person, repository: "acme/old", access: "maintain" });
+    driver.createMetrics({ repository: "acme/old", number: 6 });
+
+    // ACT
+    await driver.openPage({ person, path: "/" });
+    const overview = driver.readPage();
+    await driver.openPage({ person, path: "/pulls" });
+    await driver.pressOnPage("Closed");
+
+    // ASSERT
+    expect(overview).toContain("Cost $1.50");
+    expect(driver.listPageItems()).toEqual([expect.stringContaining("old#6")]);
+  });
+
   it("should say that a review is running", async ({ driver }) => {
     // ARRANGE
     driver.createRun({ pull: driver.createPull() });

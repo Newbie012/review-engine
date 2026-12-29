@@ -19,6 +19,7 @@ export type AccessTestModel = "none" | "read" | "triage" | "write" | "maintain" 
 export interface RepositoryTestModel {
   name: string;
   hasApp: boolean;
+  isArchived: boolean;
   access: Map<PersonTestModel["id"], AccessTestModel>;
   files: Record<string, string>;
 }
@@ -26,7 +27,14 @@ export interface RepositoryTestModel {
 export function generateRepositoryTestModel(
   overrides?: Partial<RepositoryTestModel>,
 ): RepositoryTestModel {
-  return { name: "acme/shop", hasApp: true, access: new Map(), files: {}, ...overrides };
+  return {
+    name: "acme/shop",
+    hasApp: true,
+    isArchived: false,
+    access: new Map(),
+    files: {},
+    ...overrides,
+  };
 }
 
 export interface FileTestModel {

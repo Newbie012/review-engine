@@ -18,6 +18,8 @@ type InsiderParts = Visit & {
   settings: SettingsFile;
 };
 
+type Installed = { github: Octokit; isArchived: boolean };
+
 export class Insider {
   readonly person: Person;
   readonly appInfo: AppInfo;
@@ -56,7 +58,7 @@ export class Insider {
   }
 
   async openRepository(repository: string, action: Action) {
-    const github = (await this.mapInstalled()).get(repository);
+    const github = (await this.mapInstalled()).get(repository)?.github;
     const role = github === undefined ? null : await this.findRole(github, repository);
 
     if (github === undefined || role === null) {
@@ -74,7 +76,7 @@ export class Insider {
     const installed = await this.mapInstalled();
 
     const people = await Promise.all(
-      [...installed].map(([repository, github]) => findCandidates(github, repository)),
+      [...installed].map(([repository, { github }]) => findCandidates(github, repository)),
     );
 
     return [...new Map(people.flat().map((person) => [person.id, person])).values()];
@@ -83,12 +85,14 @@ export class Insider {
   async readDashboard(): Promise<DashboardData> {
     const installed = await this.mapInstalled();
     const roles = await this.findRoles(installed);
-    const repositories = [...installed].filter(([repository]) => roles.has(repository));
+    const active = [...installed].filter(([repository, { isArchived }]) => {
+      return roles.has(repository) && !isArchived;
+    });
 
     const [data, activeRuns, openPulls] = await Promise.all([
       this.home.readAll(),
       this.home.findActiveRuns(),
-      findOpenPulls(repositories),
+      findOpenPulls(active.map(([repository, { github }]) => [repository, github])),
     ]);
 
     return {
@@ -98,15 +102,15 @@ export class Insider {
       isAdmin: this.isAdmin,
       isOptedIn: isOptedIn(this.person, this.settings),
       roles: Object.fromEntries(roles),
-      repositories: [...roles.keys()],
+      repositories: active.map(([repository]) => repository),
       openPulls,
       ...filterData({ data, activeRuns, login: this.person.login, isAdmin: this.isAdmin, roles }),
     };
   }
 
-  private async findRoles(installed: Map<string, Octokit>): Promise<Map<string, Role>> {
+  private async findRoles(installed: Map<string, Installed>): Promise<Map<string, Role>> {
     const roles = await Promise.all(
-      [...installed].map(async ([repository, github]) => {
+      [...installed].map(async ([repository, { github }]) => {
         const role = await this.findRole(github, repository);
         return role === null ? [] : [[repository, role] as const];
       }),
@@ -120,7 +124,7 @@ export class Insider {
     return findRole({ github, person, appInfo, settings, repository });
   }
 
-  private async mapInstalled(): Promise<Map<string, Octokit>> {
+  private async mapInstalled(): Promise<Map<string, Installed>> {
     const { app, appInfo, home } = this;
     const accounts = await openAccounts({ app, appInfo, home: home.github });
 
@@ -131,7 +135,9 @@ export class Insider {
           { per_page: 100 },
         );
 
-        return repositories.map(({ full_name }) => [full_name, github] as const);
+        return repositories.map(({ full_name, archived }) => {
+          return [full_name, { github, isArchived: archived }] as const;
+        });
       }),
     );
 
