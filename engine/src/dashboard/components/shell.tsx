@@ -32,9 +32,9 @@ export function Shell() {
   const [isRailOpen, setRailOpen] = useState(false);
   const [isSearching, setSearching] = useState(false);
   const { name } = useApp();
-  const { repositories, isAdmin } = useDashboard();
+  const { roles, isAdmin } = useDashboard();
   const needsRepository = !PAGES_WITHOUT_REPOSITORY.includes(pathname);
-  const isEmpty = needsRepository && repositories.length === 0 && !isAdmin;
+  const isEmpty = needsRepository && Object.keys(roles).length === 0 && !isAdmin;
   const page = PAGES.find(({ path }) => path === pathname);
 
   useEffect(() => localStorage.setItem(FOLDED, isFolded ? "yes" : "no"), [isFolded]);

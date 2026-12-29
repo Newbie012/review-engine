@@ -78,6 +78,27 @@ describe("pull requests", () => {
     expect(driver.listPageOptions()).toEqual(["All repositories", "shop"]);
   });
 
+  it("should show the old reviews to someone with only an archived repository", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
+    driver.createRepository({ name: "acme/old", isArchived: true });
+    driver.setAccess({ person, repository: "acme/old", access: "maintain" });
+    driver.createMetrics({ repository: "acme/old", number: 6 });
+
+    // ACT
+    await driver.openPage({ person, path: "/" });
+    const overview = driver.readPage();
+    await driver.openPage({ person, path: "/pulls" });
+    await driver.pressOnPage("Closed");
+
+    // ASSERT
+    expect(overview).not.toContain("You can't open any repository");
+    expect(driver.listPageItems()).toEqual([expect.stringContaining("old#6")]);
+  });
+
   it("should say that a review is running", async ({ driver }) => {
     // ARRANGE
     driver.createRun({ pull: driver.createPull() });
