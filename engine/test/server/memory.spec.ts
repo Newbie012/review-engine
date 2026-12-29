@@ -60,6 +60,24 @@ describe("memory in the dashboard", () => {
     expect(driver.listCommits()).toEqual([]);
   });
 
+  it("should keep a rule about someone that names an archived repository", async ({ driver }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
+    driver.createRepository({ name: "acme/old", isArchived: true });
+    driver.setAccess({ person, repository: "acme/old", access: "write" });
+    const text = "- Test empty lists (acme/old#6).\n";
+    driver.createMemory({ about: "contributors/dana", text });
+
+    // ACT
+    await driver.signIn({ person });
+    const { memories, repositories } = await driver.readDashboard();
+
+    // ASSERT
+    expect(memories["contributors/dana"]?.text).toBe(text);
+    expect(repositories).toEqual([]);
+  });
+
   it.for(["organization", "contributors/stranger"])(
     "should save the first rules for %s",
     async (about, { driver }) => {

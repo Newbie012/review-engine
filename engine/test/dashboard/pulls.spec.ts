@@ -55,22 +55,27 @@ describe("pull requests", () => {
     ]);
   });
 
-  it("should not offer an archived repository, and keep its reviews for admins", async ({
-    driver,
-  }) => {
+  it("should not offer an archived repository, and keep its reviews", async ({ driver }) => {
     // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
     driver.createRepository({ name: "acme/old", isArchived: true });
+    driver.setAccess({ person, repository: "acme/old", access: "read" });
+    driver.setAccess({ person, repository: "acme/shop", access: "read" });
+    driver.createPull({ repository: "acme/old", number: 5 });
     driver.createMetrics({ repository: "acme/old", number: 6 });
 
     // ACT
-    await driver.openPage({ person: driver.admin, path: "/pulls" });
+    await driver.openPage({ person, path: "/pulls" });
+    const open = driver.listPageItems();
     await driver.pressOnPage("Closed");
-    const items = driver.listPageItems();
+    const closed = driver.listPageItems();
     await driver.pressOnPage("Repository");
 
     // ASSERT
-    expect(items).toEqual([expect.stringContaining("old#6")]);
-    expect(driver.listPageOptions()).toEqual(["All repositories", "shop", "api"]);
+    expect(open).toEqual([]);
+    expect(closed).toEqual([expect.stringContaining("old#6")]);
+    expect(driver.listPageOptions()).toEqual(["All repositories", "shop"]);
   });
 
   it("should say that a review is running", async ({ driver }) => {
