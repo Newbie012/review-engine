@@ -61,7 +61,7 @@ export class Insider {
 
     if (github === undefined || role === null) {
       throw new HTTPException(404, {
-        message: "The app isn't installed in this repository, or you can't open it.",
+        message: "The app isn't installed in this repository, it's archived, or you can't open it.",
       });
     }
 
@@ -131,7 +131,9 @@ export class Insider {
           { per_page: 100 },
         );
 
-        return repositories.map(({ full_name }) => [full_name, github] as const);
+        return repositories
+          .filter(({ archived }) => !archived)
+          .map(({ full_name }) => [full_name, github] as const);
       }),
     );
 

@@ -225,7 +225,7 @@ function addAccountRoutes(github: Hono, state: GitHubState) {
   github.get("/installation/repositories", (c) => {
     const repositories = state.repositories
       .filter(({ name, hasApp }) => hasApp && !isTokenOfOther({ state, c, account: toOwner(name) }))
-      .map(({ name }) => ({ full_name: name }));
+      .map(({ name, isArchived }) => ({ full_name: name, archived: isArchived }));
 
     return c.json({ total_count: repositories.length, repositories });
   });

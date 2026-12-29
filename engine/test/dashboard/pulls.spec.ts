@@ -55,6 +55,24 @@ describe("pull requests", () => {
     ]);
   });
 
+  it("should not offer an archived repository, and keep its reviews for admins", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    driver.createRepository({ name: "acme/old", isArchived: true });
+    driver.createMetrics({ repository: "acme/old", number: 6 });
+
+    // ACT
+    await driver.openPage({ person: driver.admin, path: "/pulls" });
+    await driver.pressOnPage("Closed");
+    const items = driver.listPageItems();
+    await driver.pressOnPage("Repository");
+
+    // ASSERT
+    expect(items).toEqual([expect.stringContaining("old#6")]);
+    expect(driver.listPageOptions()).toEqual(["All repositories", "shop", "api"]);
+  });
+
   it("should say that a review is running", async ({ driver }) => {
     // ARRANGE
     driver.createRun({ pull: driver.createPull() });
