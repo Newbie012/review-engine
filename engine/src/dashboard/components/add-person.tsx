@@ -3,16 +3,18 @@ import { UserPlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import type { Candidate } from "../../server/dashboard-data.ts";
 import { PersonName } from "@/components/person-name";
+import { Spinner } from "@/components/spinner";
 import { Input } from "@/components/ui/input";
 import { searchCandidates, toLogin } from "@/lib/candidates";
 
 type AddPersonProps = {
   candidates: Candidate[];
   isLocked: boolean;
+  wait: "Loading…" | "Saving…" | null;
   onAdd: (login: string, options: { onSuccess: () => void }) => void;
 };
 
-export function AddPerson({ candidates, isLocked, onAdd }: AddPersonProps) {
+export function AddPerson({ candidates, isLocked, wait, onAdd }: AddPersonProps) {
   const [text, setText] = useState("");
   const typed = toLogin(text);
   const found = searchCandidates(candidates, typed);
@@ -38,14 +40,21 @@ export function AddPerson({ candidates, isLocked, onAdd }: AddPersonProps) {
       openOnInputClick
       onValueChange={(value, { reason }) => reason !== "item-press" && setText(value)}
     >
-      <Autocomplete.Input
-        aria-label="Add a person"
-        placeholder="Add a person by name or GitHub username"
-        render={<Input className="mt-3" />}
-      />
+      <div className="relative mt-3">
+        <Autocomplete.Input
+          aria-label="Add a person"
+          placeholder="Add a person by name or GitHub username"
+          render={<Input className="pr-9" />}
+        />
+        {wait !== null && (
+          <span className="absolute inset-y-0 right-2.5 grid place-items-center">
+            <Spinner label={wait} />
+          </span>
+        )}
+      </div>
       <Autocomplete.Portal>
         <Autocomplete.Positioner align="start" sideOffset={6} className="z-50">
-          <Autocomplete.Popup className="max-h-[min(20rem,var(--available-height))] w-(--anchor-width) overflow-y-auto overscroll-contain rounded-xl bg-popover p-1.5 shadow-float transition-opacity duration-150 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0">
+          <Autocomplete.Popup className="max-h-[min(20rem,var(--available-height))] w-(--anchor-width) overflow-y-auto overscroll-contain rounded-xl bg-popover p-1.5 shadow-float transition-opacity duration-150 ease-out data-empty:hidden data-ending-style:opacity-0 data-starting-style:opacity-0">
             <Autocomplete.List>
               {found.map((candidate) => {
                 return (

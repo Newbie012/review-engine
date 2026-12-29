@@ -106,7 +106,7 @@ describe("settings", () => {
     ]);
 
     expect(driver.readPage()).toContain("They can do everything here.");
-    expect(driver.readPage()).not.toContain("From GitHub");
+    expect(driver.readPage()).not.toContain("Based on GitHub");
   });
 
   it("should let people opt in for their own PRs", async ({ driver }) => {
@@ -138,7 +138,7 @@ describe("settings", () => {
     const left = await driver.listApprovals();
 
     // ASSERT
-    expect(people.at(-1)).toEqual(["some-one", "", "From GitHub", ""]);
+    expect(people.at(-1)).toEqual(["some-one", "", "Based on GitHub", ""]);
     expect(approved).toEqual([{ login: "some-one", id: person.id }]);
     expect(driver.readPageTable("People")).toHaveLength(2);
     expect(left).toEqual([]);
@@ -171,7 +171,7 @@ describe("settings", () => {
     // ASSERT
     expect(found).toEqual(["dkatz Dana Katz", "Add DKA from GitHub"]);
     expect(left).toEqual(["dana", "adana"]);
-    expect(people.at(-1)).toEqual(["dkatz Dana Katz", "", "From GitHub", ""]);
+    expect(people.at(-1)).toEqual(["dkatz Dana Katz", "", "Based on GitHub", ""]);
     expect(driver.listOptIns()).toContainEqual({ login: "dkatz", id: dana.id });
   });
 
@@ -291,6 +291,134 @@ describe("settings", () => {
     ]);
   });
 
+  it("should show a new role at once, and that it's still being saved", async ({ driver }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    driver.createApproval(driver.createPerson({ login: "sam" }));
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.selectOnPage({ label: "Role of dana", option: "Viewer" });
+
+    // ASSERT
+    expect(driver.readPageTable("People").slice(2)).toEqual([
+      ["dana", "", "Viewer Saving…", ""],
+      ["sam", "", "Based on GitHub", ""],
+    ]);
+  });
+
+  it("should turn automatic reviews on at once, and say that it's saving", async ({ driver }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.pressOnPage("Automatic reviews for dana");
+
+    // ASSERT
+    expect(driver.readPageTable("People").at(-1)).toEqual([
+      "dana",
+      "Saving…",
+      "Based on GitHub",
+      "",
+    ]);
+    expect(driver.isSwitchedOn("Automatic reviews for dana")).toBe(true);
+  });
+
+  it("should say that it's saving while it removes a person", async ({ driver }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.pressOnPage("Remove dana");
+
+    // ASSERT
+    expect(driver.readPageTable("People").at(-1)).toEqual([
+      "dana",
+      "",
+      "Based on GitHub",
+      "Saving…",
+    ]);
+  });
+
+  it("should say that it's saving while it adds a person, also one who's listed", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a person", text: "dana" });
+    await driver.chooseOnPage("Add dana from GitHub");
+
+    // ASSERT
+    expect(driver.listPageStatuses()).toEqual(["Saving…"]);
+    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "", "Based on GitHub", ""]);
+  });
+
+  it("should say that it's loading the names", async ({ driver }) => {
+    // ARRANGE
+    driver.blockCandidates();
+
+    // ACT
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ASSERT
+    expect(driver.listPageStatuses()).toEqual(["Loading…"]);
+  });
+
+  it("should turn on the reviews of someone's own PRs at once", async ({ driver }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "dana" });
+    driver.createApproval(person);
+    await driver.openPage({ person, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.pressOnPage("Review my PRs automatically");
+
+    // ASSERT
+    expect(driver.listPageStatuses()).toEqual(["Saving…"]);
+    expect(driver.isSwitchedOn("Review my PRs automatically")).toBe(true);
+  });
+
+  it("should show a new role for one repository at once", async ({ driver }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    await driver.openPage({ person: driver.admin, path: "/settings?repository=acme/shop" });
+    driver.blockServer();
+
+    // ACT
+    await driver.selectOnPage({ label: "Role of dana", option: "Repo manager" });
+
+    // ASSERT
+    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "Repo manager Saving…"]);
+  });
+
+  it("should say what each role can do", async ({ driver }) => {
+    // ARRANGE
+    driver.createApproval(driver.createPerson({ login: "dana" }));
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.pressOnPage("Role of dana");
+
+    // ASSERT
+    expect(driver.listPageOptions()).toEqual([
+      "Based on GitHub Read access makes them a viewer, write a developer, and maintain or admin a repo manager.",
+      "Viewer Sees reviews, findings and open PRs.",
+      "Developer Also starts reviews and talks to the reviewer.",
+      "Repo manager Also sees costs, and changes the repository's settings and memory.",
+      "Admin Does everything in every repository, and adds people.",
+    ]);
+  });
+
   it("should leave the automatic reviews of another admin from app.json to them", async ({
     driver,
   }) => {
@@ -315,12 +443,12 @@ describe("settings", () => {
     const inShop = driver.readPageTable("People");
     await driver.openPage({ person: driver.admin, path: "/settings" });
     const everywhere = driver.readPageTable("People");
-    await driver.selectOnPage({ label: "Role of dana", option: "From GitHub" });
+    await driver.selectOnPage({ label: "Role of dana", option: "Based on GitHub" });
 
     // ASSERT
     expect(inShop.at(-1)).toEqual(["dana", "Admin, in every repository"]);
     expect(everywhere.at(-1)).toEqual(["dana", "", "Admin", ""]);
-    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "", "From GitHub", ""]);
+    expect(driver.readPageTable("People").at(-1)).toEqual(["dana", "", "Based on GitHub", ""]);
   });
 
   it("should tell a viewer who can change a repository's settings", async ({ driver }) => {

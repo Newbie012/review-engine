@@ -72,7 +72,10 @@ export class Browser {
   }
 
   async choose(option: string) {
-    const isNamed = (_: string, element: Element) => toText(element) === option;
+    const isNamed = (_: string, element: Element) => {
+      return toText(element) === option || toText(element).startsWith(`${option} `);
+    };
+
     await this.keyboard.click(screen.getByRole("option", { name: isNamed }));
     await this.waitUntilQuiet();
   }
@@ -123,6 +126,17 @@ export class Browser {
       .flatMap((role) => screen.queryAllByRole(role))
       .filter((element) => element.matches(":disabled, [aria-disabled=true], [readonly]"))
       .map((element) => element.ariaLabel ?? toText(element));
+  }
+
+  listStatuses(): string[] {
+    return screen
+      .queryAllByRole("status")
+      .map(toText)
+      .filter((text) => text !== "");
+  }
+
+  isOn(label: string): boolean {
+    return screen.getByRole("switch", { name: label }).ariaChecked === "true";
   }
 
   listFields(): FieldTestModel[] {

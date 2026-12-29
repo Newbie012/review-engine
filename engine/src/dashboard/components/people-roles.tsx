@@ -1,6 +1,7 @@
 import { TrashIcon } from "@phosphor-icons/react";
 import { cn } from "cn";
 import { APP_INFO } from "../../settings/paths.ts";
+import type { RoleChange } from "../../server/home-repository.ts";
 import type { RepositoryRole, Role } from "../../settings/roles.ts";
 import type { Approval } from "../../settings/settings.ts";
 import { AddPerson } from "@/components/add-person";
@@ -8,31 +9,53 @@ import { Choice } from "@/components/choice";
 import { Hint } from "@/components/hint";
 import { PersonName } from "@/components/person-name";
 import { SaveResult } from "@/components/settings-form";
+import { Spinner } from "@/components/spinner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { approvePerson, removeApproval, saveOptIn, saveOptInOf, saveRole } from "@/lib/api";
 import { useCandidatesQuery, useDashboard, useSave } from "@/lib/dashboard";
 
-const REPOSITORY_ROLES: { value: RepositoryRole; label: string }[] = [
-  { value: "viewer", label: "Viewer" },
-  { value: "developer", label: "Developer" },
-  { value: "manager", label: "Repo manager" },
+type RoleOption<T> = { value: T; label: string; text: string };
+
+const FROM_GITHUB: RoleOption<null> = {
+  value: null,
+  label: "Based on GitHub",
+  text: "Read access makes them a viewer, write a developer, and maintain or admin a repo manager.",
+};
+
+const REPOSITORY_ROLES: RoleOption<RepositoryRole>[] = [
+  { value: "viewer", label: "Viewer", text: "Sees reviews, findings and open PRs." },
+  {
+    value: "developer",
+    label: "Developer",
+    text: "Also starts reviews and talks to the reviewer.",
+  },
+  {
+    value: "manager",
+    label: "Repo manager",
+    text: "Also sees costs, and changes the repository's settings and memory.",
+  },
 ];
 
-const ROLES: { value: Role; label: string }[] = [
+const ROLES: RoleOption<Role>[] = [
   ...REPOSITORY_ROLES,
-  { value: "admin", label: "Admin" },
+  { value: "admin", label: "Admin", text: "Does everything in every repository, and adds people." },
 ];
 
 type PeopleRolesProps = { repository: string | null };
 
-type Save = (save: () => Promise<unknown>, options?: { onSuccess: () => void }) => void;
+type Change = { login: string; save: () => Promise<unknown> } & (
+  | { part: "approval" | "removal" }
+  | { part: "automatic reviews"; isOn: boolean }
+  | { part: "role"; role: Role | null }
+);
 
 export function PeopleRoles({ repository }: PeopleRolesProps) {
   const { login: ownLogin, isOptedIn, settings, admins } = useDashboard();
   const { approved = [], optedIn = [] } = settings;
-  const { data: candidates = [] } = useCandidatesQuery();
-  const { mutate, isPending, error } = useSave((save: () => Promise<unknown>) => save());
+  const { data: candidates = [], isLoading } = useCandidatesQuery();
+  const { mutate, isPending, variables, error } = useSave(({ save }: Change) => save());
+  const change = isPending ? variables : undefined;
   const chosenAdmins = approved.filter(({ role }) => role === "admin").map(({ login }) => login);
   const fixedAdmins = admins.filter((login) => !chosenAdmins.includes(login));
   const others = approved.filter(({ login }) => !fixedAdmins.includes(login));
@@ -52,7 +75,10 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
             return !fixedAdmins.includes(login) && !approved.some((person) => person.id === id);
           })}
           isLocked={isPending}
-          onAdd={(login, options) => mutate(() => approvePerson(login), options)}
+          wait={change?.part === "approval" ? "Saving…" : isLoading ? "Loading…" : null}
+          onAdd={(login, options) => {
+            mutate({ login, part: "approval", save: () => approvePerson(login) }, options);
+          }}
         />
       )}
       <div className="mt-3 overflow-x-auto">
@@ -64,7 +90,7 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
                 <th className="px-4 py-2 text-left font-normal">Automatic reviews</th>
               )}
               <th className="py-2 pl-2.5 text-left font-normal">
-                <Hint text="From GitHub: write access makes someone a developer, and maintain or admin access a repo manager. Only admins see repositories that they can't open on GitHub.">
+                <Hint text="It counts in the repositories that they can open on GitHub, and an admin sees all of them.">
                   <span className="underline decoration-dotted underline-offset-3">Role</span>
                 </Hint>
               </th>
@@ -83,14 +109,15 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
                   </th>
                   {isEverywhere && (
                     <td className="px-4">
-                      <Switch
-                        aria-label={`Automatic reviews for ${login}`}
-                        className="flex"
-                        checked={
-                          isSelf ? isOptedIn : optedIn.some((person) => person.login === login)
-                        }
-                        disabled={isPending || !isSelf}
-                        onCheckedChange={(isOn) => mutate(() => saveOptIn(isOn))}
+                      <AutomaticReviews
+                        login={login}
+                        isOn={isSelf ? isOptedIn : optedIn.some((person) => person.login === login)}
+                        isLocked={isPending || !isSelf}
+                        change={change}
+                        onSave={(isOn) => {
+                          const save = () => saveOptIn(isOn);
+                          mutate({ login, part: "automatic reviews", isOn, save });
+                        }}
                       />
                     </td>
                   )}
@@ -112,12 +139,15 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
                   </th>
                   {isEverywhere && (
                     <td className="px-4">
-                      <Switch
-                        aria-label={`Automatic reviews for ${login}`}
-                        className="flex"
-                        checked={optedIn.some((person) => person.id === id)}
-                        disabled={isPending}
-                        onCheckedChange={(isOn) => mutate(() => saveOptInOf(approval, isOn))}
+                      <AutomaticReviews
+                        login={login}
+                        isOn={optedIn.some((person) => person.id === id)}
+                        isLocked={isPending}
+                        change={change}
+                        onSave={(isOn) => {
+                          const save = () => saveOptInOf(approval, isOn);
+                          mutate({ login, part: "automatic reviews", isOn, save });
+                        }}
                       />
                     </td>
                   )}
@@ -126,6 +156,7 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
                       approval={approval}
                       repository={repository}
                       isLocked={isPending}
+                      change={change}
                       onSave={mutate}
                     />
                   </td>
@@ -137,9 +168,16 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
                           size="icon"
                           aria-label={`Remove ${login}`}
                           disabled={isPending}
-                          onClick={() => mutate(() => removeApproval(approval))}
+                          onClick={() => {
+                            const save = () => removeApproval(approval);
+                            mutate({ login, part: "removal", save });
+                          }}
                         >
-                          <TrashIcon />
+                          {change?.part === "removal" && change.login === login ? (
+                            <Spinner label="Saving…" />
+                          ) : (
+                            <TrashIcon />
+                          )}
                         </Button>
                       </Hint>
                     </td>
@@ -155,25 +193,55 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
   );
 }
 
+type AutomaticReviewsProps = {
+  login: string;
+  isOn: boolean;
+  isLocked: boolean;
+  change: Change | undefined;
+  onSave: (isOn: boolean) => void;
+};
+
+function AutomaticReviews({ login, isOn, isLocked, change, onSave }: AutomaticReviewsProps) {
+  const isSaving = change?.part === "automatic reviews" && change.login === login;
+
+  return (
+    <div className="flex items-center gap-3">
+      <Switch
+        aria-label={`Automatic reviews for ${login}`}
+        className={cn(isSaving && "data-disabled:opacity-100")}
+        checked={isSaving ? change.isOn : isOn}
+        disabled={isLocked}
+        onCheckedChange={onSave}
+      />
+      {isSaving && <Spinner label="Saving…" />}
+    </div>
+  );
+}
+
 type RoleChoiceProps = {
   approval: Approval;
   repository: string | null;
   isLocked: boolean;
-  onSave: Save;
+  change: Change | undefined;
+  onSave: (change: Change) => void;
 };
 
-function RoleChoice({ approval, repository, isLocked, onSave }: RoleChoiceProps) {
+function RoleChoice({ approval, repository, isLocked, change, onSave }: RoleChoiceProps) {
   const { login, id, role = null, repositoryRoles = {} } = approval;
-  const label = `Role of ${login}`;
+  const isSaving = change?.part === "role" && change.login === login;
+  const shared = { label: `Role of ${login}`, isLocked, isSaving };
+
+  const saveChoice = (change: RoleChange) => {
+    onSave({ login, part: "role", role: change.role, save: () => saveRole({ id, change }) });
+  };
 
   if (repository === null) {
     return (
       <Choice<Role | null>
-        label={label}
-        value={role}
-        options={[{ value: null, label: "From GitHub" }, ...ROLES]}
-        isLocked={isLocked}
-        onChange={(role) => onSave(() => saveRole({ id, change: { repository, role } }))}
+        {...shared}
+        value={isSaving ? change.role : role}
+        options={[FROM_GITHUB, ...ROLES]}
+        onChange={(role) => saveChoice({ repository: null, role })}
       />
     );
   }
@@ -184,16 +252,24 @@ function RoleChoice({ approval, repository, isLocked, onSave }: RoleChoiceProps)
 
   return (
     <Choice<RepositoryRole | null>
-      label={label}
-      value={repositoryRoles[repository] ?? null}
-      options={[{ value: null, label: describeDefault(role) }, ...REPOSITORY_ROLES]}
-      isLocked={isLocked}
-      onChange={(role) => onSave(() => saveRole({ id, change: { repository, role } }))}
+      {...shared}
+      value={
+        isSaving ? (change.role as RepositoryRole | null) : (repositoryRoles[repository] ?? null)
+      }
+      options={[toDefault(role), ...REPOSITORY_ROLES]}
+      onChange={(role) => saveChoice({ repository, role })}
     />
   );
 }
 
-function describeDefault(role: Role | null): string {
-  const shared = ROLES.find(({ value }) => value === role);
-  return shared === undefined ? "From GitHub" : `${shared.label}, as everywhere`;
+function toDefault(role: Role | null): RoleOption<null> {
+  const everywhere = ROLES.find(({ value }) => value === role);
+
+  return everywhere === undefined
+    ? FROM_GITHUB
+    : {
+        value: null,
+        label: `${everywhere.label}, as everywhere`,
+        text: "The role they have in every repository.",
+      };
 }

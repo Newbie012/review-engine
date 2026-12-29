@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { SaveResult } from "@/components/settings-form";
+import { Spinner } from "@/components/spinner";
 import { Switch } from "@/components/ui/switch";
 import { saveOptIn } from "@/lib/api";
 import { useDashboard, useSave } from "@/lib/dashboard";
@@ -7,7 +8,7 @@ import { useDashboard, useSave } from "@/lib/dashboard";
 export function OptIn() {
   const id = useId();
   const { isOptedIn } = useDashboard();
-  const { mutate, isPending, error } = useSave(saveOptIn);
+  const { mutate, isPending, variables, error } = useSave(saveOptIn);
 
   return (
     <section className="mt-12">
@@ -22,12 +23,15 @@ export function OptIn() {
             developer or more.
           </p>
         </div>
-        <Switch
-          id={id}
-          checked={isOptedIn}
-          disabled={isPending}
-          onCheckedChange={(on) => mutate(on)}
-        />
+        <div className="flex items-center gap-3">
+          {isPending && <Spinner label="Saving…" />}
+          <Switch
+            id={id}
+            checked={isPending ? variables : isOptedIn}
+            disabled={isPending}
+            onCheckedChange={(on) => mutate(on)}
+          />
+        </div>
       </div>
       <SaveResult isSaved={false} error={error} />
     </section>
