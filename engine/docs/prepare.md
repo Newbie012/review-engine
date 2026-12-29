@@ -33,4 +33,15 @@ A review waits for these steps. When they take long, start the slow part in the 
   working-directory: pr
 ```
 
+## Submodules
+
+It gets the submodules of the repository too, also the ones inside them. For private ones, [install the app](set-up.md) on their repositories as well, or their folders stay empty.
+
+- They have to belong to the same owner on GitHub as the repository.
+- A public repository only gets its public submodules, because everyone can read the review.
+- A PR can move a submodule to another commit. A private one that the PR adds counts after the merge.
+- Findings can show code from a submodule to everyone who can read the PR.
+
+## Without this file
+
 A repository without this file works too, but then part of each review goes to finding out how to run its tests.

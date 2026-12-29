@@ -42,6 +42,7 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | ------------------- | ----------------------------------------------------------------------------- | --------------- |
 | **PR**              | A pull request. `pull` in the code.                                           | MR, ticket      |
 | **PR from a fork**  | A PR whose code is in someone else's copy of the repository.                  | external PR     |
+| **Submodule**       | Another repository that a repository uses, at a fixed commit.                 |                 |
 | **Label**           | The label with the reviewer's name. A PR that has it gets reviews.            |                 |
 | **Tag**             | `@name` in a comment.                                                         | mention, ping   |
 | **Reply**           | A comment in the thread of a finding.                                         |                 |
