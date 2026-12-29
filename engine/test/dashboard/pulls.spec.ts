@@ -95,7 +95,7 @@ describe("pull requests", () => {
     await driver.pressOnPage("Closed");
 
     // ASSERT
-    expect(overview).not.toContain("You can't open any repository");
+    expect(overview).toContain("Cost $1.50");
     expect(driver.listPageItems()).toEqual([expect.stringContaining("old#6")]);
   });
 
