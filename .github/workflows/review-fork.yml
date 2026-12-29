@@ -160,7 +160,7 @@ jobs:
           bash get-submodules.sh pr
         env:
           HEAD_SHA: ${{ inputs.head-sha }}
-      - name: Set up PR
+      - name: Prepare PR
         if: hashFiles('prepare/current/action.yml') != ''
         continue-on-error: true
         uses: ./prepare/current

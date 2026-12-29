@@ -6,7 +6,7 @@ The file is read from the default branch. So a PR can't change how its own revie
 
 ```yaml
 # .github/prepare-review/action.yml
-name: Setup
+name: Prepare
 description: Installs Go and builds the code.
 runs:
   using: composite

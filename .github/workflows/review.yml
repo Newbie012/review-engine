@@ -180,17 +180,17 @@ jobs:
           APP_SLUG: ${{ steps.pull.outputs.app-slug }}
           COMMENTED_AT: ${{ inputs.commented-at }}
           GH_TOKEN: ${{ steps.pull.outputs.token }}
-      - name: Clean up workspace
+      - name: Remove private data
         run: |
           rm -rf .git settings.json
           git init --quiet
           git remote add origin "https://github.com/$REPOSITORY"
 
-      - name: Find setup
+      - name: Copy prepare action
         run: |
           mkdir -p prepare
           cp -r base/.github/prepare-review prepare/current || echo "This repository has none."
-      - name: Set up PR
+      - name: Prepare PR
         id: prepare
         if: needs.start.outputs.mode != 'learn' && steps.answer.outputs.is-answered != 'true' && hashFiles('prepare/current/action.yml') != ''
         continue-on-error: true

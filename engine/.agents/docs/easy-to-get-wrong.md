@@ -34,6 +34,7 @@ These look like mistakes, but are on purpose:
 - `review/start.ts` also looks at who added the label, and a run that it skips says nothing on the PR. Try a label from each kind of person, and after they lost access.
 - A run has several jobs. What the first job reads can be older than what a later job reads. Try a comment or a push between two jobs.
 - A run resumes the PR's last session from the cache, and no test covers this. When the session returns nothing, the step `new-session` repeats the same inputs without `--resume`. When a run is repeated or needs newer data, check in `review.yml` what Claude still has from before.
+- `review.yml` deletes `.git` and `settings.json` before Claude starts, because they hold data of other repositories.
 - `review.yml` writes `://` as `:\/\/` in the result, because GitHub can take an address for a secret, and then drops the whole result.
 - `review.yml` gets Claude Code from the action, and `review-fork.yml` from npm. Keep both on the same version.
 - `review/instructions.md` is behaviour too. Look for sentences that disagree on one case, or leave out a role.

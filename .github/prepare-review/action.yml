@@ -1,4 +1,4 @@
-name: Setup
+name: Prepare
 description: Installs Node and packages.
 runs:
   using: composite
