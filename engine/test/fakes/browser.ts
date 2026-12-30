@@ -1,19 +1,28 @@
 import { act, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { vi } from "vitest";
 import { openDashboard } from "../../src/dashboard/app.tsx";
 import type { FieldTestModel } from "../glossary.ts";
+import { BrowserCaches } from "./browser-caches.ts";
 
 const PRESSABLE = ["button", "tab", "switch", "link", "combobox"];
 const QUIET_ROUNDS = 3;
+const PATIENCE = 4500;
 
 export class Browser {
   private readonly keyboard = userEvent.setup();
   private dashboard: ReturnType<typeof openDashboard> | undefined;
   private waiting = 0;
 
+  private readonly caches = new BrowserCaches();
+
+  constructor() {
+    localStorage.clear();
+    vi.stubGlobal("caches", this.caches);
+  }
+
   async open(path: string) {
     history.replaceState(null, "", path);
-    localStorage.clear();
     window.scrollTo = () => {};
     const element = document.createElement("div");
     document.body.replaceChildren(element);
@@ -23,6 +32,19 @@ export class Browser {
     });
 
     await this.waitUntilQuiet();
+  }
+
+  holdCaches() {
+    this.caches.hold();
+  }
+
+  async releaseCaches() {
+    this.caches.release();
+    await this.waitUntilQuiet();
+  }
+
+  updatePage() {
+    this.caches.replaceText("last-dashboard.ts", "last-dashboard-before.ts");
   }
 
   close() {
@@ -37,6 +59,10 @@ export class Browser {
     } finally {
       this.waiting -= 1;
     }
+  }
+
+  async waitForText(text: string) {
+    await screen.findByText(text, {}, { timeout: PATIENCE });
   }
 
   async press(name: string) {

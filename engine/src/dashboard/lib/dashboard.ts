@@ -1,15 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
+import type { DashboardData } from "../../server/dashboard-data.ts";
 import { readApp, readCandidates, readDashboard, readPreparation, SignedOutError } from "@/lib/api";
 import { shortenName } from "@/lib/format";
+import { clearLastDashboard, readLastDashboard, saveLastDashboard } from "@/lib/last-dashboard";
 
+const DASHBOARD = ["dashboard"];
 const WHILE_REVIEWING = 10_000;
 const OTHERWISE = 60_000;
 
-async function readNamedDashboard() {
-  const data = await readDashboard();
+export type NamedDashboard = DashboardData & { sharedNames: string[]; isOld: boolean };
+
+async function loadDashboard(): Promise<NamedDashboard> {
+  try {
+    const dashboard = addNames(await readDashboard());
+    saveLastDashboard(dashboard).catch(clearLastDashboard);
+    return dashboard;
+  } catch (error) {
+    if (error instanceof SignedOutError) {
+      await clearLastDashboard();
+    }
+
+    throw error;
+  }
+}
+
+function addNames(data: DashboardData): NamedDashboard {
   const { repositories, runs, activeRuns } = data;
   const inRuns = [...runs, ...activeRuns].map(({ repository }) => repository);
-  return { ...data, sharedNames: findSharedNames([...repositories, ...inRuns]) };
+  return { ...data, sharedNames: findSharedNames([...repositories, ...inRuns]), isOld: false };
 }
 
 function findSharedNames(repositories: string[]): string[] {
@@ -19,11 +38,28 @@ function findSharedNames(repositories: string[]): string[] {
 
 export function useDashboardQuery() {
   return useQuery({
-    queryKey: ["dashboard"],
-    queryFn: readNamedDashboard,
+    queryKey: DASHBOARD,
+    queryFn: loadDashboard,
     retry: (count, error) => !(error instanceof SignedOutError) && count < 2,
     refetchInterval: ({ state }) => (state.data?.activeRuns.length ? WHILE_REVIEWING : OTHERWISE),
   });
+}
+
+export function useLastDashboard() {
+  const client = useQueryClient();
+  const { login } = useApp();
+
+  useEffect(() => {
+    const show = async () => {
+      const last = await readLastDashboard(login);
+
+      if (client.getQueryState(DASHBOARD)?.status === "pending") {
+        client.setQueryData(DASHBOARD, last);
+      }
+    };
+
+    show().catch(clearLastDashboard);
+  }, [client, login]);
 }
 
 export function useAppQuery() {
@@ -76,6 +112,6 @@ export function useSave<T>(save: (value: T) => Promise<unknown>) {
 
   return useMutation({
     mutationFn: save,
-    onSuccess: () => client.invalidateQueries({ queryKey: ["dashboard"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: DASHBOARD }),
   });
 }

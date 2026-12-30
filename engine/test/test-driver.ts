@@ -182,6 +182,7 @@ export class TestDriver {
   private readonly log = vi.spyOn(console, "log");
   private isServerBroken = false;
   private blockedPath: string | undefined;
+  private brokenPath: string | undefined;
   private poller: EventPoller | undefined;
   private pollingDelay: number | undefined;
   private readonly cookies = new Map<string, string>();
@@ -657,12 +658,20 @@ export class TestDriver {
     this.blockedPath = "/";
   }
 
+  blockDashboard() {
+    this.blockedPath = "/api/dashboard";
+  }
+
   blockCandidates() {
     this.blockedPath = "/api/candidates";
   }
 
   stopServer() {
     this.isServerBroken = true;
+  }
+
+  breakDashboard() {
+    this.brokenPath = "/api/dashboard";
   }
 
   async openPage({ person, path }: PageVisit) {
@@ -672,8 +681,24 @@ export class TestDriver {
 
     const { Browser } = await import("./fakes/browser.ts");
     this.browser?.close();
-    this.browser = new Browser();
+    this.browser ??= new Browser();
     await this.browser.open(path);
+  }
+
+  holdLastDashboard() {
+    this.getBrowser().holdCaches();
+  }
+
+  async releaseLastDashboard() {
+    await this.getBrowser().releaseCaches();
+  }
+
+  updateDashboard() {
+    this.getBrowser().updatePage();
+  }
+
+  async waitForPage(text: string) {
+    await this.getBrowser().waitForText(text);
   }
 
   async pressOnPage(name: string) {
@@ -1009,7 +1034,7 @@ export class TestDriver {
   }
 
   private async sendFromPage(path: string, init?: RequestInit): Promise<Response> {
-    if (this.isServerBroken) {
+    if (this.isServerBroken || path === this.brokenPath) {
       return new Response("<html>", { status: 502 });
     }
 

@@ -14,6 +14,7 @@ import { Finder } from "@/components/finder";
 import { Hint } from "@/components/hint";
 import { PullSheet } from "@/components/pull-sheet";
 import { PAGES, Rail } from "@/components/rail";
+import { Spinner } from "@/components/spinner";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { ActiveRun } from "../../server/dashboard-data.ts";
@@ -32,7 +33,7 @@ export function Shell() {
   const [isRailOpen, setRailOpen] = useState(false);
   const [isSearching, setSearching] = useState(false);
   const { name } = useApp();
-  const { roles, isAdmin } = useDashboard();
+  const { roles, isAdmin, isOld } = useDashboard();
   const needsRepository = !PAGES_WITHOUT_REPOSITORY.includes(pathname);
   const isEmpty = needsRepository && Object.keys(roles).length === 0 && !isAdmin;
   const page = PAGES.find(({ path }) => path === pathname);
@@ -94,7 +95,7 @@ export function Shell() {
             /
           </span>
           <span className="truncate font-medium">{page?.name}</span>
-          <ActiveRuns />
+          {isOld ? <Updating /> : <ActiveRuns />}
           <Button
             variant="ghost"
             size="icon"
@@ -110,6 +111,8 @@ export function Shell() {
             <p className="text-pretty text-muted-foreground">
               You can't open any repository that {name} reviews. Ask for access on GitHub.
             </p>
+          ) : isOld && !needsRepository ? (
+            <p className="text-muted-foreground">Loading…</p>
           ) : (
             <Outlet />
           )}
@@ -120,6 +123,14 @@ export function Shell() {
       </Sheet>
       <Finder isOpen={isSearching} onClose={() => setSearching(false)} />
       <PullSheet />
+    </div>
+  );
+}
+
+function Updating() {
+  return (
+    <div className="ml-auto flex px-2.5">
+      <Spinner label="Updating…" />
     </div>
   );
 }

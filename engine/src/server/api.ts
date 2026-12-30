@@ -7,7 +7,7 @@ import { type Person, readChanges } from "../settings/settings.ts";
 import type { Memory } from "./dashboard-data.ts";
 import type { RoleChange } from "./home-repository.ts";
 import { isPrepared } from "./is-prepared.ts";
-import { type AppEnv, findInsider } from "./sign-in.ts";
+import { type AppEnv, findInsider, findPerson } from "./sign-in.ts";
 
 const REPOSITORY = "/repositories/:owner/:name";
 
@@ -24,9 +24,10 @@ const checkLogin = validator("param", (value) => readLogin(value) ?? refuse(NOT_
 export type Api = typeof api;
 
 export const api = new Hono<AppEnv>()
-  .get("/app", (c) => {
+  .get("/app", async (c) => {
     const { name, pictures, logo, look, remembersPeople } = c.get("appInfo");
-    return c.json({ name, pictures, logo, look, remembersPeople });
+    const person = await findPerson(c);
+    return c.json({ name, pictures, logo, look, remembersPeople, login: person?.login });
   })
   .use(async (c, next) => {
     const insider = await findInsider(c);
