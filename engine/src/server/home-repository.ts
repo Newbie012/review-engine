@@ -1,3 +1,4 @@
+import { unpackTar } from "modern-tar";
 import type { App, Octokit } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { MEMORY, METRICS, SETTINGS, toMemoryPath } from "../settings/paths.ts";
@@ -14,7 +15,7 @@ type TreeObject = {
 };
 
 type TreesResponse = {
-  repository: Record<"settings" | "metrics" | "memory", TreeObject | null>;
+  repository: Record<"settings" | "memory", TreeObject | null>;
 };
 
 type RepositoryChange = { repository: string; changes: Partial<Settings>; person: Person };
@@ -86,23 +87,8 @@ export class HomeRepository {
   }
 
   async readAll(): Promise<HomeData> {
-    const { repository } = await this.github.graphql<TreesResponse>(
-      `query ($owner: String!, $repo: String!) {
-        repository(owner: $owner, name: $repo) {
-          settings: object(expression: "HEAD:${SETTINGS}") { ${selectFiles(0)} }
-          metrics: object(expression: "HEAD:${METRICS}") { ${selectFiles(4)} }
-          memory: object(expression: "HEAD:${MEMORY}") { ${selectFiles(2)} }
-        }
-      }`,
-      this.name,
-    );
-
+    const [{ repository }, runs] = await Promise.all([this.readTrees(), this.readRuns()]);
     const settings: SettingsFile = JSON.parse(repository.settings?.text ?? "");
-
-    const runs: PastRun[] = listFiles(repository.metrics, "").map(({ path, text }) => ({
-      ...JSON.parse(text),
-      address: `${this.address}/actions/runs/${toAttempt(path)}`,
-    }));
 
     return {
       settings,
@@ -113,6 +99,38 @@ export class HomeRepository {
         }),
       ),
     };
+  }
+
+  private readTrees(): Promise<TreesResponse> {
+    return this.github.graphql<TreesResponse>(
+      `query ($owner: String!, $repo: String!) {
+        repository(owner: $owner, name: $repo) {
+          settings: object(expression: "HEAD:${SETTINGS}") { ${selectFiles(0)} }
+          memory: object(expression: "HEAD:${MEMORY}") { ${selectFiles(2)} }
+        }
+      }`,
+      this.name,
+    );
+  }
+
+  private async readRuns(): Promise<PastRun[]> {
+    const { data } = await this.github.rest.repos.downloadTarballArchive({
+      ...this.name,
+      ref: "HEAD",
+    });
+
+    const archive = new Blob([data as ArrayBuffer])
+      .stream()
+      .pipeThrough(new DecompressionStream("gzip"));
+
+    const files = await unpackTar(archive, {
+      filter: ({ name, type }) => type === "file" && name.split("/")[1] === METRICS,
+    });
+
+    return files.map(({ header, data: text }) => ({
+      ...JSON.parse(new TextDecoder().decode(text)),
+      address: `${this.address}/actions/runs/${toAttempt(header.name)}`,
+    }));
   }
 
   async readSettings(): Promise<SettingsFile> {

@@ -50,7 +50,7 @@ The server needs the secrets each time it starts, so keep `secrets.env` with it,
 
 ### When GitHub can't reach the server
 
-Write `"events": "polling"` in `app.json`. Then the server asks GitHub every 10 seconds what happened, so it can stay on a private network. It only has to reach `api.github.com`, and `github.com` when people sign in.
+Write `"events": "polling"` in `app.json`. Then the server asks GitHub every 10 seconds what happened, so it can stay on a private network. It only has to reach `api.github.com`, `codeload.github.com`, and `github.com` when people sign in.
 
 - **Keep the webhook on** in the app's settings, with an address that belongs to you, such as the one in `site`. GitHub can't reach it, but keeps each event for the server.
 - **Run one copy of the server**, and stop the old one before a new one starts. Two copies can start the same review twice.

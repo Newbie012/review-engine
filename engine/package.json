@@ -15,6 +15,7 @@
   "dependencies": {
     "@hono/node-server": "^2.2.0",
     "hono": "^5.0.5",
+    "modern-tar": "^0.8.7",
     "octokit": "^5.0.7"
   },
   "devDependencies": {

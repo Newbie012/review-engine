@@ -1,4 +1,5 @@
 import { type Context, Hono } from "hono";
+import { packTar } from "modern-tar";
 import type { AppInfo } from "../../src/settings/app-info.ts";
 import {
   generateCommentTestModel,
@@ -348,6 +349,12 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
 
     const file = await files.find(path);
     return file ? c.json(file) : toNotFound(c);
+  });
+
+  github.get(`${REPOSITORY}/tarball/HEAD`, async (c) => {
+    return toName(c) === app.repository
+      ? c.body(await files.pack(), 200, { "content-type": "application/x-gzip" })
+      : toNotFound(c);
   });
 
   github.put(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
@@ -722,6 +729,17 @@ class HomeFiles {
     );
 
     return Object.fromEntries(await Promise.all(trees));
+  }
+
+  async pack(): Promise<ReadableStream> {
+    const top = `${app.repository.replace("/", "-")}-${HOME_COMMIT}`;
+
+    const files = [...this.state.homeFiles].map(([path, text]) => {
+      const body = new TextEncoder().encode(text);
+      return { header: { name: `${top}/${path}`, size: body.length, type: "file" as const }, body };
+    });
+
+    return new Blob([await packTar(files)]).stream().pipeThrough(new CompressionStream("gzip"));
   }
 
   private async readTree(path: string): Promise<TreeObject | null> {
