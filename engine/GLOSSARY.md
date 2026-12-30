@@ -16,6 +16,8 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | **Insider**     | A person who can come in: an admin, or someone with an approval.                                                                                            | visitor, member        |
 | **Stranger**    | A person without an approval.                                                                                                                               | visitor, anyone else   |
 | **Guest**       | A person from outside whose PRs from forks an admin wants reviewed. Has no approval and no role. Only with the feature `guests`.                            | contributor, visitor   |
+| **Limit**       | How many reviews guests can get: for one PR, for one guest, or together. With a **unit** (hour, day, week or month), it's a `Rate` in the code.             | quota, budget          |
+| **Last day**    | The last day on which a guest gets reviews. With a limit of their own, it's `GuestTerms` in the code.                                                       | expiration             |
 | **Author**      | The person who opened a PR.                                                                                                                                 |                        |
 | **Participant** | A person who opened a PR, commented on it or reviewed it. Adding the label or merging it isn't enough.                                                      | commenter              |
 | **Contributor** | The author, when it's about the memory.                                                                                                                     |                        |
