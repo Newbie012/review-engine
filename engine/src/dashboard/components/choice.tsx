@@ -1,11 +1,13 @@
 import { Select } from "@base-ui/react/select";
 import { CaretDownIcon, CheckIcon, type Icon } from "@phosphor-icons/react";
+import { cn } from "cn";
 import { Spinner } from "@/components/spinner";
 
 type ChoiceProps<T> = {
   label: string;
   value: T;
-  options: { value: T; label: string; text?: string }[];
+  shown?: string;
+  options: { value: T; label: string; text?: string; note?: string; isApart?: boolean }[];
   icon?: Icon;
   isLocked?: boolean;
   isSaving?: boolean;
@@ -13,7 +15,7 @@ type ChoiceProps<T> = {
 };
 
 export function Choice<T extends string | number | null>(props: ChoiceProps<T>) {
-  const { label, value, options, icon: ChoiceIcon, onChange } = props;
+  const { label, value, shown, options, icon: ChoiceIcon, onChange } = props;
   const { isLocked = false, isSaving = false } = props;
 
   return (
@@ -28,7 +30,7 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
         className="flex h-8.5 min-w-0 items-center gap-2 rounded-lg px-2.5 text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
       >
         {ChoiceIcon !== undefined && <ChoiceIcon aria-hidden className="size-4 shrink-0" />}
-        <Select.Value className="truncate" />
+        <Select.Value className="truncate">{shown}</Select.Value>
         {isSaving ? (
           <Spinner label="Saving…" />
         ) : (
@@ -48,7 +50,11 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                 <Select.Item
                   key={option.value}
                   value={option.value}
-                  className="grid cursor-pointer grid-cols-[0.875rem_1fr] items-center gap-x-2.5 rounded-lg py-2 pr-3 pl-2.5 outline-none select-none data-highlighted:bg-foreground/8"
+                  className={cn(
+                    "grid cursor-pointer grid-cols-[0.875rem_1fr_auto] items-center gap-x-2.5 rounded-lg py-2 pr-3 pl-2.5 outline-none select-none data-highlighted:bg-foreground/8",
+                    option.isApart &&
+                      "relative mt-3 before:absolute before:inset-x-2.5 before:-top-1.5 before:border-t before:border-border",
+                  )}
                 >
                   <Select.ItemIndicator className="flex h-lh items-center self-start">
                     <CheckIcon className="size-3.5" />
@@ -61,6 +67,11 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                       </span>
                     )}
                   </span>
+                  {option.note !== undefined && (
+                    <span className="ml-6 text-xs text-muted-foreground tabular-nums">
+                      {option.note}
+                    </span>
+                  )}
                 </Select.Item>
               );
             })}

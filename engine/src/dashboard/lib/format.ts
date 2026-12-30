@@ -18,6 +18,10 @@ export function formatDay(date: Date): string {
   return date.toLocaleDateString("en", { month: "short", day: "numeric" });
 }
 
+export function formatDate(day: string): string {
+  return new Date(day).toLocaleDateString("en", { dateStyle: "medium", timeZone: "UTC" });
+}
+
 export function formatCount(count: number, name: string): string {
   return `${count} ${name}${count === 1 ? "" : "s"}`;
 }

@@ -2,7 +2,9 @@ import type { Candidate } from "../../server/dashboard-data.ts";
 
 const SHOWN = 50;
 
-export function searchCandidates(candidates: Candidate[], text: string): Candidate[] {
+export type Suggestion = Pick<Candidate, "login" | "name"> & { id?: number; note?: string };
+
+export function searchCandidates(candidates: Suggestion[], text: string): Suggestion[] {
   const wanted = text.toLowerCase();
 
   return candidates
@@ -17,7 +19,7 @@ export function toLogin(text: string): string {
   return text.trim().replace(/^@/, "");
 }
 
-function rankCandidate({ login, name }: Candidate, wanted: string): number {
+function rankCandidate({ login, name }: Suggestion, wanted: string): number {
   const names = [login, name ?? ""].map((text) => text.toLowerCase());
 
   return [

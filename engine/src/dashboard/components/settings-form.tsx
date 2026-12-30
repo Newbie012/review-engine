@@ -269,7 +269,14 @@ type NumberInputProps = {
   onChange: (value: number) => void;
 };
 
-function NumberInput({ id, value, max, isLocked, isOptional = false, onChange }: NumberInputProps) {
+export function NumberInput({
+  id,
+  value,
+  max,
+  isLocked,
+  isOptional = false,
+  onChange,
+}: NumberInputProps) {
   return (
     <Input
       id={id}
