@@ -16,7 +16,7 @@ Do you disagree, or have a question? Reply to the finding, or tag the app.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="engine/docs/pictures/architecture-dark.svg">
-  <img src="engine/docs/pictures/architecture-light.svg" alt="The architecture. A PR on GitHub sends a webhook to the server in server/, which also answers the dashboard and commits what people save. The server checks the signature and who asked, and starts review.yml in the home repository with workflow_dispatch. The job start picks what to do. Then either review runs, where Claude reads the code and runs tests, or fork, where the tests run without secrets. The job send puts the main comment, the findings and the status on the PR, and saves metrics/ and, after a merge, memory/.">
+  <img src="engine/docs/pictures/architecture-light.svg" alt="The architecture. A PR on GitHub sends a webhook to the server in server/, which also answers the dashboard and commits what people save. The server checks the signature and who asked, and starts review.yml in the home repository with workflow_dispatch. The job start picks what to do, and packs the settings and memory. Then either review runs, where Claude reads the code and runs tests, with read access only and no app keys, or fork, which reads memory/ itself and runs the tests without secrets. The job send puts the main comment, the findings and the status on the PR, and saves metrics/ and, after a merge, memory/.">
 </picture>
 
 ## More
