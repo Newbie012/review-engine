@@ -242,6 +242,7 @@ describe("end of a review", () => {
       .replaceAll(app.site, "SITE");
 
     const [finding] = driver.listLineComments({ pull });
+    const text = finding?.text.replaceAll(app.pictures, "PICTURES");
 
     // ASSERT
     expect(markdown).toMatchInlineSnapshot(`
@@ -257,8 +258,14 @@ describe("end of a review", () => {
     expect(driver.readRing("again")).toEqual(["Review again", "Review again"]);
     expect(driver.readRing("continue")).toEqual(["Continue", "Continue"]);
 
-    expect(finding?.text).toMatchInlineSnapshot(`
-      "**1. A shoe has no price** · Moderate
+    expect(driver.readRing("major")).toEqual(["Major", "Major"]);
+    expect(driver.readRing("moderate")).toEqual(["Moderate", "Moderate"]);
+    expect(driver.readRing("nitpick")).toEqual(["Nitpick", "Nitpick"]);
+
+    expect(text).toMatchInlineSnapshot(`
+      "<picture><source media="(prefers-color-scheme: dark)" srcset="PICTURES/moderate-dark.svg"><img align="middle" height="20" alt="Moderate" src="PICTURES/moderate-light.svg"></picture>
+
+      **1. A shoe has no price**
 
       It isn't set.
 

@@ -33,7 +33,7 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | **Server**          | What GitHub and the dashboard talk to. It's in `engine/src/server/`.                                                                   | backend, API    |
 | **Image**           | The server and the dashboard packed to run with Docker.                                                                                | container       |
 | **Dashboard**       | The pages at the address in `site`.                                                                                                    | admin panel, UI |
-| **Look**            | What a home's comments and dashboard show for a score: its own pictures, or plain **rings** and words.                                 | theme, style    |
+| **Look**            | What a home's comments and dashboard show for a score: its own pictures, or plain **rings** and labels.                                | theme, style    |
 | **Logo**            | What the dashboard shows next to its name: the one in `app.json`, or with **rings** a ring in the colours of all scores.               | icon, avatar    |
 | **Log**             | One line of the server for each sign-in, change, start and refusal.                                                                    | audit trail     |
 
