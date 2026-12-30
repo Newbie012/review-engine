@@ -5,6 +5,7 @@ import { isOptedIn } from "../settings/people.ts";
 import type { RepositoryRole, Role } from "../settings/roles.ts";
 import type { Approval, Person, Settings, SettingsFile } from "../settings/settings.ts";
 import type { ActiveRun, HomeData, Memory, PastRun } from "./dashboard-data.ts";
+import { openInstallation } from "./open-app.ts";
 
 type TreeObject = {
   oid?: string;
@@ -61,7 +62,7 @@ export class HomeRepository {
 
   static async open(app: App, { repository: home }: AppInfo): Promise<HomeRepository> {
     const { data } = await app.octokit.rest.apps.getRepoInstallation(splitName(home));
-    return new HomeRepository(await app.getInstallationOctokit(data.id), home);
+    return new HomeRepository(await openInstallation(app, data.id), home);
   }
 
   async startReview(inputs: ReviewStart) {

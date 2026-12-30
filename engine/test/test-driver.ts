@@ -119,7 +119,7 @@ type WrittenText = { label: string; text: string };
 
 type SignIn = { person: PersonTestModel; path?: string };
 
-type Visits = { count: number };
+type Visits = { count: number; route: string };
 
 type Cookie = { name: string; value: string };
 
@@ -454,8 +454,8 @@ export class TestDriver {
     return data;
   }
 
-  async leaveWhileGitHubIsStuck({ count }: Visits) {
-    this.state.isStuck = true;
+  async leaveWhileGitHubIsStuck({ count, route }: Visits) {
+    this.state.stuckRoute = route;
 
     for (let visit = 0; visit < count; visit++) {
       void this.sendRequest({ path: "/api/dashboard" });
@@ -465,7 +465,11 @@ export class TestDriver {
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
 
-    this.state.isStuck = false;
+    this.state.stuckRoute = undefined;
+  }
+
+  refuseNextToken() {
+    this.state.refusedTokens = 1;
   }
 
   pressButton({ pull }: OnePull): Promise<Response> {
@@ -1116,9 +1120,16 @@ function createGitHubFetch(state: GitHubState): typeof fetch {
   return async (input, init) => {
     const request = new Request(input, init);
 
-    if (state.isStuck) {
+    if (state.stuckRoute !== undefined && request.url.endsWith(state.stuckRoute)) {
       state.stuckRequests += 1;
       return new Promise(() => {});
+    }
+
+    const isInstallation = request.headers.get("authorization")?.includes("installation-");
+
+    if (state.refusedTokens > 0 && isInstallation) {
+      state.refusedTokens -= 1;
+      return Response.json({ message: "Bad credentials" }, { status: 401 });
     }
 
     const response = await github.fetch(request);

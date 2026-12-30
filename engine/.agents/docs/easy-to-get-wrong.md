@@ -53,6 +53,7 @@ These look like mistakes, but are on purpose:
 ## The server
 
 - `accounts` in `app.json` lets one home review repositories of several owners, so a name without its owner can mean two of them. The server opens the home and the reviewed repository each with its own access. Try the same name twice, an owner that isn't listed, and one that suspended the app.
+- Get an installation with `openInstallation`, not with `app.getInstallationOctokit`. That one shares a token that is on its way with other requests, so on Cloudflare a visit that breaks off makes later ones fail.
 - Cloudflare does things that the Node server doesn't, such as `cache-control` on the pages. After a change to pages, headers, start or stop, compare `wrangler dev` with `server/node.ts`, and stop the Node server with idle and busy connections open.
 - The ids of GitHub's webhook deliveries are longer than a number in JavaScript can hold, so `server/event-poller.ts` reads them as text. A rounded id gives a 404.
 - With `polling`, the server remembers what it handled only until it stops. After that, a comment with a reaction by the reviewer counts as handled, so the 👀 comes after the start of the run. For the rest, `hasRun` in `server/home-repository.ts` finds the run by its title, so it breaks when `run-name` in the workflow changes.
