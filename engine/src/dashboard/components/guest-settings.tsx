@@ -2,7 +2,6 @@ import { TrashIcon } from "@phosphor-icons/react";
 import { cn } from "cn";
 import { type Guest, type Guests, isOver } from "../../settings/guests.ts";
 import { AddPerson } from "@/components/add-person";
-import { GuestLimitsForm } from "@/components/guest-limits";
 import { findDay, LastDayChoice, LimitChoice } from "@/components/guest-terms";
 import { Hint } from "@/components/hint";
 import { PersonName } from "@/components/person-name";
@@ -23,7 +22,7 @@ type Change = { save: () => Promise<unknown> } & (
 );
 
 export function GuestSettings({ guests }: GuestSettingsProps) {
-  const { people, ...limits } = guests;
+  const { people, perGuest } = guests;
   const suggestions = useSuggestions(people);
   const { mutate, isPending, variables, error } = useSave(({ save }: Change) => save());
   const change = isPending ? variables : undefined;
@@ -68,7 +67,7 @@ export function GuestSettings({ guests }: GuestSettingsProps) {
               <span className="order-2 ml-7.5 flex sm:order-none sm:ml-0 sm:grid sm:grid-cols-[7.5rem_11.5rem] sm:justify-items-start">
                 <LimitChoice
                   guest={guest}
-                  shared={limits.perGuest}
+                  shared={perGuest}
                   isLocked={isPending}
                   isSaving={own?.part === "limit"}
                   onChange={(terms) => saveTerms("limit", terms)}
@@ -98,7 +97,6 @@ export function GuestSettings({ guests }: GuestSettingsProps) {
         })}
       </ul>
       <SaveResult isSaved={false} error={error} />
-      <GuestLimitsForm saved={limits} />
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { hc } from "hono/client";
-import type { Guest, GuestLimits } from "../../settings/guests.ts";
+import type { Guest } from "../../settings/guests.ts";
 import type { Person, Settings } from "../../settings/settings.ts";
 import type { Api } from "../../server/api.ts";
 import type { DashboardData, Memory } from "../../server/dashboard-data.ts";
@@ -64,10 +64,6 @@ export function saveGuest({ id, lastDay, limit }: Guest) {
 
 export function removeGuest({ id }: Person) {
   return api.guests.people[":id"].$delete({ param: { id: String(id) } });
-}
-
-export function saveGuestLimits(json: GuestLimits) {
-  return api.guests.limits.$put({ json });
 }
 
 type SavedRole = { id: number; change: RoleChange };
