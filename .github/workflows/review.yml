@@ -74,6 +74,8 @@ jobs:
       memory-parts: ${{ steps.start.outputs.memory-parts }}
       read-at: ${{ steps.start.outputs.read-at }}
       schema: ${{ steps.start.outputs.schema }}
+      app-slug: ${{ steps.token.outputs.app-slug }}
+      read-token: ${{ steps.lock.outputs.read-token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -124,6 +126,25 @@ jobs:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           TRIGGER: ${{ inputs.trigger }}
           APP_SLUG: ${{ steps.token.outputs.app-slug }}
+      - name: Create read token
+        id: read-token
+        if: steps.start.outputs.is-fork == 'false' && contains(fromJSON('["review", "reply", "learn"]'), steps.start.outputs.mode)
+        continue-on-error: true
+        uses: ./engine/actions/create-token
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ inputs.owner }}
+          repository: ${{ inputs.repository }}
+      - name: Encrypt read token
+        id: lock
+        if: steps.read-token.outputs.token != ''
+        run: |
+          locked="$(openssl enc -aes-256-cbc -pbkdf2 -a -A -pass env:PASSWORD <<< "$TOKEN")"
+          echo "read-token=$locked" >> "$GITHUB_OUTPUT"
+        env:
+          PASSWORD: ${{ secrets.ANTHROPIC_API_KEY || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          TOKEN: ${{ steps.read-token.outputs.token }}
 
   review:
     needs: start
@@ -163,11 +184,18 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-pid --ro-bind / / --proc /proc true
 
-      - id: pull
-        uses: ./engine/actions/read-pull
+      - name: Decrypt read token
+        id: read-token
+        run: |
+          token="$(openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:PASSWORD <<< "$LOCKED")"
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+        env:
+          PASSWORD: ${{ secrets.ANTHROPIC_API_KEY || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          LOCKED: ${{ needs.start.outputs.read-token }}
+      - uses: ./engine/actions/read-pull
         with:
-          client-id: ${{ vars.APP_CLIENT_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          token: ${{ steps.read-token.outputs.token }}
           owner: ${{ inputs.owner }}
           repository: ${{ inputs.repository }}
           number: ${{ inputs.number }}
@@ -178,9 +206,9 @@ jobs:
         if: needs.start.outputs.mode == 'reply'
         run: node engine/src/review/find-answer.ts
         env:
-          APP_SLUG: ${{ steps.pull.outputs.app-slug }}
+          APP_SLUG: ${{ needs.start.outputs.app-slug }}
           COMMENTED_AT: ${{ inputs.commented-at }}
-          GH_TOKEN: ${{ steps.pull.outputs.token }}
+          GH_TOKEN: ${{ steps.read-token.outputs.token }}
       - name: Remove private data
         run: |
           rm -rf .git settings.json
@@ -220,14 +248,14 @@ jobs:
         with: &claude-inputs
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ steps.pull.outputs.token }}
+          github_token: ${{ steps.read-token.outputs.token }}
           allowed_bots: ${{ github.actor }}
           prompt: |
             Follow engine/src/review/instructions.md for ${{ env.REPOSITORY }}#${{ env.PR_NUMBER }}.
             Mode: ${{ needs.start.outputs.mode }}. Head commit: ${{ needs.start.outputs.head-sha }}.
             Preparing the PR's code: ${{ steps.prepare.outcome }}.
             Your memory: memory/organization.md, memory/${{ env.REPOSITORY }}.md and memory/contributors/${{ needs.start.outputs.author }}.md.
-            Your own earlier comments are by `${{ steps.pull.outputs.app-slug }}[bot]`.
+            Your own earlier comments are by `${{ needs.start.outputs.app-slug }}[bot]`.
             People who decide: ${{ needs.start.outputs.people }}.
             Your tone: ${{ needs.start.outputs.tone }}
             Parts of the memory that you may change: ${{ needs.start.outputs.memory-parts }}.

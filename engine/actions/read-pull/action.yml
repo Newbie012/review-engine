@@ -1,9 +1,8 @@
 name: Check out PR
-description: Checks out the PR and its base, and saves its text for Claude, which can read this repository and its submodules but not change them. For a fork, Claude gets no access at all.
+description: Checks out the PR and its base, and saves its text for Claude.
 inputs:
-  client-id:
-    required: true
-  private-key:
+  token:
+    description: Can read the repository and its private submodules.
     required: true
   owner:
     required: true
@@ -16,87 +15,35 @@ inputs:
   read-at:
     description: Leaves out comments from this time on, because nobody checked who wrote them.
     required: true
-outputs:
-  app-slug:
-    value: ${{ steps.token.outputs.app-slug }}
-  token:
-    value: ${{ steps.token.outputs.token }}
 runs:
   using: composite
   steps:
-    - id: token
-      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-      with:
-        client-id: ${{ inputs.client-id }}
-        private-key: ${{ inputs.private-key }}
-        owner: ${{ inputs.owner }}
-        repositories: ${{ inputs.repository }}
-        permission-contents: read
-        permission-issues: read
-        permission-pull-requests: read
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ inputs.owner }}/${{ inputs.repository }}
-        token: ${{ steps.token.outputs.token }}
+        token: ${{ inputs.token }}
         path: base
         persist-credentials: false
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         repository: ${{ inputs.owner }}/${{ inputs.repository }}
-        token: ${{ steps.token.outputs.token }}
+        token: ${{ inputs.token }}
         ref: ${{ inputs.head-sha }}
         path: pr
         fetch-depth: 0
         persist-credentials: false
-    - name: Check visibility
-      id: repository
-      if: hashFiles('base/.gitmodules') != ''
-      shell: bash
-      env:
-        GH_TOKEN: ${{ steps.token.outputs.token }}
-        REPOSITORY: ${{ inputs.owner }}/${{ inputs.repository }}
-      run: echo "is-private=$(gh api "repos/$REPOSITORY" --jq .private)" >> "$GITHUB_OUTPUT"
-    - name: Create base token
-      id: base-token
-      if: steps.repository.outputs.is-private == 'true'
-      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-      with:
-        client-id: ${{ inputs.client-id }}
-        private-key: ${{ inputs.private-key }}
-        owner: ${{ inputs.owner }}
-        permission-contents: read
-    - name: Get base submodules
-      id: base
-      if: hashFiles('base/.gitmodules') != ''
+    - name: Get submodules
       shell: bash
       env:
         ACTION: ${{ github.action_path }}
-        OWNER: ${{ inputs.owner }}
-        TOKEN: ${{ steps.base-token.outputs.token }}
+        TOKEN: ${{ inputs.token }}
       run: |
         "$ACTION/get-submodules.sh" base
-        "$ACTION/list-private-submodules.sh" base >> "$GITHUB_OUTPUT"
-    - name: Create PR token
-      id: pull-token
-      if: steps.base.outputs.private-submodules != ''
-      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
-      with:
-        client-id: ${{ inputs.client-id }}
-        private-key: ${{ inputs.private-key }}
-        owner: ${{ inputs.owner }}
-        repositories: ${{ steps.base.outputs.private-submodules }}
-        permission-contents: read
-    - name: Get PR submodules
-      if: hashFiles('pr/.gitmodules') != ''
-      shell: bash
-      env:
-        ACTION: ${{ github.action_path }}
-        TOKEN: ${{ steps.pull-token.outputs.token }}
-      run: '"$ACTION/get-submodules.sh" pr'
+        "$ACTION/get-submodules.sh" pr
     - id: text
       shell: bash
       env:
-        GH_TOKEN: ${{ steps.token.outputs.token }}
+        GH_TOKEN: ${{ inputs.token }}
         REPOSITORY: ${{ inputs.owner }}/${{ inputs.repository }}
         PR_NUMBER: ${{ inputs.number }}
         READ_AT: ${{ inputs.read-at }}

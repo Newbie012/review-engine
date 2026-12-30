@@ -99,12 +99,18 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - &pull
-        id: pull
-        uses: ./engine/actions/read-pull
+      - &token
+        id: token
+        uses: ./engine/actions/create-token
         with:
           client-id: ${{ vars.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ inputs.owner }}
+          repository: ${{ inputs.repository }}
+      - &pull
+        uses: ./engine/actions/read-pull
+        with:
+          token: ${{ steps.token.outputs.token }}
           owner: ${{ inputs.owner }}
           repository: ${{ inputs.repository }}
           number: ${{ inputs.number }}
@@ -132,7 +138,7 @@ jobs:
       - id: read
         run: node engine/src/review/fork/read.ts
         env:
-          APP_SLUG: ${{ steps.pull.outputs.app-slug }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
 
@@ -182,13 +188,14 @@ jobs:
       - *get-engine
       - *place-engine
       - *node
+      - *token
       - *pull
       - *clean
       - *claude
       - id: check
         run: node engine/src/review/fork/check.ts
         env:
-          APP_SLUG: ${{ steps.pull.outputs.app-slug }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           DRAFT: ${{ needs.read.outputs.draft }}
