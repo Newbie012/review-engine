@@ -535,6 +535,25 @@ export class TestDriver {
     this.state.changeAfterRead = () => Object.assign(pull, change);
   }
 
+  addGuest({ login }: Pick<PersonTestModel, "login">): Promise<Response> {
+    return this.sendRequest({
+      method: "POST",
+      path: "/api/guests/people",
+      body: { login },
+      origin: app.site,
+    });
+  }
+
+  removeGuest({ id }: PersonTestModel): Promise<Response> {
+    const path = `/api/guests/people/${id}`;
+    return this.sendRequest({ method: "DELETE", path, origin: app.site });
+  }
+
+  saveGuestLimits(body: object): Promise<Response> {
+    const path = "/api/guests/limits";
+    return this.sendRequest({ method: "PUT", path, body, origin: app.site });
+  }
+
   readHomeFile(path: string): string | undefined {
     return this.state.homeFiles.get(path);
   }

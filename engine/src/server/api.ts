@@ -2,6 +2,9 @@ import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { type Octokit, RequestError } from "octokit";
+import { hasFeature } from "../settings/features.ts";
+import { findGuests, readGuestLimits } from "../settings/guests.ts";
+import { isAllowedIn } from "../settings/people.ts";
 import { type Action, isRole } from "../settings/roles.ts";
 import { type Person, readChanges } from "../settings/settings.ts";
 import type { Memory } from "./dashboard-data.ts";
@@ -20,6 +23,8 @@ const checkOptIn = checkBody(readOptIn, "It's either on or off.");
 const NOT_A_LOGIN = "This isn't a GitHub username.";
 const checkPerson = checkBody(readLogin, NOT_A_LOGIN);
 const checkLogin = validator("param", (value) => readLogin(value) ?? refuse(NOT_A_LOGIN));
+
+const checkGuestLimits = checkBody(readGuestLimits, "One of these limits makes no sense.");
 
 export type Api = typeof api;
 
@@ -80,6 +85,38 @@ export const api = new Hono<AppEnv>()
   .delete("/approvals/:id", async (c) => {
     const { person, home, approved } = await openApproval(c);
     await home.removeApproval(approved, person);
+    return c.json({});
+  })
+  .use("/guests/*", async (c, next) => {
+    return hasFeature(c.get("appInfo"), "guests") ? next() : c.notFound();
+  })
+  .post("/guests/people", checkPerson, async (c) => {
+    const { person, home, github } = openShared(c, "approve people");
+    const guest = await findUser(github, c.req.valid("json").login);
+    const { appInfo, settings } = c.get("insider");
+
+    if (isAllowedIn(guest, { appInfo, settings })) {
+      return refuse(`${guest.login} is under People already, so they can't be a guest too.`);
+    }
+
+    await home.addGuest(guest, person);
+    return c.json({}, 201);
+  })
+  .delete("/guests/people/:id", async (c) => {
+    const { person, home } = openShared(c, "approve people");
+    const { people } = findGuests(await home.readSettings());
+    const guest = people.find(({ id }) => id === Number(c.req.param("id")));
+
+    if (guest === undefined) {
+      throw new HTTPException(404, { message: "This person isn't a guest." });
+    }
+
+    await home.removeGuest(guest, person);
+    return c.json({});
+  })
+  .put("/guests/limits", checkGuestLimits, async (c) => {
+    const { person, home } = openShared(c, "approve people");
+    await home.saveGuestLimits(c.req.valid("json"), person);
     return c.json({});
   })
   .put("/memory", checkMemory, async (c) => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PREPARATION } from "../../settings/paths.ts";
+import { GuestSettings } from "@/components/guest-settings";
 import { OptIn } from "@/components/opt-in";
 import { PageHead } from "@/components/page-head";
 import { PeopleRoles } from "@/components/people-roles";
@@ -48,7 +49,10 @@ function SharedSettings() {
         onSave={saveDefaults}
       />
       {can("approve people") ? (
-        <PeopleRoles repository={null} />
+        <>
+          <PeopleRoles repository={null} />
+          {settings.guests !== undefined && <GuestSettings guests={settings.guests} />}
+        </>
       ) : (
         <>
           <OptIn />
