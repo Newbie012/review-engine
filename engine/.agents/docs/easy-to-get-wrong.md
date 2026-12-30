@@ -19,7 +19,7 @@ These look like mistakes, but are on purpose:
 - A feature that isn't in `app.json` must leave no trace: no field in an answer of the API, no route, no text in the dashboard or the guide, no other log line, and no change to `settings.json`. Try it with what was saved while it was on. Only `docs/features.md` describes features.
 - The server saves a place in `guest-reviews.json` before it starts a review of a guest, and GitHub refuses the save when another one came in between. That's what keeps the limits when many PRs open at once. Without a place, nothing may start for a guest.
 - The place covers every push of the next two minutes, because the run waits that long before it reads the PR. So `QUIET_TIME` in `server/guest-reviews.ts` and `QUIET_SECONDS` in `review.yml` belong together.
-- `review/start.ts` takes a run for a guest's own when the author started it and the PR has no label. The rest, such as a draft, is checked after the wait, because the PR can be ready again by then. A label that a guest adds must start nothing, or it gets around the limits.
+- `review/start.ts` takes a run for a guest's own when the author started it. Whether the PR can get a review, such as no draft and no label, is checked after the wait, because that can change in the meantime. A label that a guest adds must start nothing, or it gets around the limits.
 
 ## Homes and versions
 

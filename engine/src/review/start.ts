@@ -135,11 +135,10 @@ function findMode(): string {
 }
 
 function isStartedByGuest(): boolean {
-  const { author, isLabeled } = pull.readGuestInfo();
+  const { author } = pull.readGuestInfo();
 
   return (
     readRequiredEnv("TRIGGER") === "review" &&
-    !isLabeled &&
     author !== null &&
     author.login === readRequiredEnv("STARTED_BY") &&
     isGuest(author, { appInfo, settings: settingsFile })
