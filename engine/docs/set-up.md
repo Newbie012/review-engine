@@ -27,6 +27,7 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
   - The address of a picture that everyone can open and that doesn't redirect.
   - The picture itself, such as `data:image/svg+xml,...`. Then it needs no address. `jq -rR -s '"data:image/svg+xml," + @uri' logo.svg` prints it.
 - `remembersPeople`: write `false` when it shouldn't learn about the PRs of single people. What it already remembers stays until an admin deletes it.
+- `hasHomeApp`: write `true` when the home has [an app of its own](#a-second-app-for-the-home).
 
 After you change it, restart the server on Node, or run `pnpm run deploy` for Cloudflare.
 
@@ -80,6 +81,20 @@ Cloudflare keeps the secrets, so delete `secrets.env` after that. Later deploys 
    ```
 
 5. Run `pnpm run setup`. It finds the app in `secrets.env`, checks the key with GitHub, and saves what the workflow needs in the copy: the client ID as the variable `APP_CLIENT_ID`, and the private key as the secret `APP_PRIVATE_KEY`.
+
+## A second app for the home
+
+The server starts runs and saves settings in the home, so its app needs write access to the code and the actions there. With one app, it has that access in every repository. To keep it in the home, create another app by hand:
+
+1. It can read and write actions and contents, and needs no webhook, no events and no callback URL.
+2. Install it only on the home.
+3. Give the server its ID and its key too, as `HOME_APP_ID` and `HOME_APP_PRIVATE_KEY`. The workflow doesn't need them. Put the ID in `secrets.env`, and then the key from the second app's `home-key.pem`, on one line:
+
+   ```sh
+   openssl pkcs8 -topk8 -nocrypt -in home-key.pem | awk 'BEGIN { printf "\nHOME_APP_PRIVATE_KEY=" } { printf "%s\\n", $0 } END { print "" }' >> secrets.env
+   ```
+
+4. Write `"hasHomeApp": true` in `app.json`. On Cloudflare, deploy it together with the two secrets: `pnpm run deploy --secrets-file secrets.env`.
 
 ## Bring a new version to an organization
 

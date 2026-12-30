@@ -1,4 +1,3 @@
-import type { App } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { isInAccounts } from "./accounts.ts";
 import { addReviewLabel } from "./add-review-label.ts";
@@ -6,10 +5,10 @@ import { CommentReactions } from "./comment-reactions.ts";
 import { HomeRepository } from "./home-repository.ts";
 import { isAllowed } from "./is-allowed.ts";
 import { writeLog } from "./log.ts";
+import type { Apps } from "./open-app.ts";
 import { findTrigger, type WebhookEvent } from "./trigger.ts";
 
-type ReceivedEvent = {
-  app: App;
+type ReceivedEvent = Apps & {
   appInfo: AppInfo;
   name: string | null;
   event: WebhookEvent;
@@ -17,7 +16,7 @@ type ReceivedEvent = {
 };
 
 export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
-  const { app, appInfo, name: eventName, event, since } = received;
+  const { app, homeApp, appInfo, name: eventName, event, since } = received;
   const trigger = findTrigger({
     name: eventName,
     event,
@@ -44,7 +43,7 @@ export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
     }
   }
 
-  const home = await HomeRepository.open(app, appInfo);
+  const home = await HomeRepository.open(homeApp, appInfo);
 
   const canStart = await isAllowed({
     github,

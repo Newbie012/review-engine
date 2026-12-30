@@ -1,10 +1,11 @@
-import type { App } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { handleEvent } from "./handle-event.ts";
+import type { Apps } from "./open-app.ts";
 
-type Delivery = { app: App; appInfo: AppInfo; request: Request };
+type Delivery = Apps & { appInfo: AppInfo; request: Request };
 
-export async function receiveWebhook({ app, appInfo, request }: Delivery): Promise<Response> {
+export async function receiveWebhook(delivery: Delivery): Promise<Response> {
+  const { app, homeApp, appInfo, request } = delivery;
   const body = await request.text();
   const signature = request.headers.get("x-hub-signature-256");
 
@@ -15,7 +16,7 @@ export async function receiveWebhook({ app, appInfo, request }: Delivery): Promi
   }
 
   const name = request.headers.get("x-github-event");
-  const isStarted = await handleEvent({ app, appInfo, name, event: JSON.parse(body) });
+  const isStarted = await handleEvent({ app, homeApp, appInfo, name, event: JSON.parse(body) });
 
   return isStarted ? new Response("Started.", { status: 202 }) : new Response("Nothing to do.");
 }

@@ -7,7 +7,7 @@ import { addReviewLabel } from "./add-review-label.ts";
 import { api } from "./api.ts";
 import { findEventSource } from "./event-source.ts";
 import { writeRequestLog } from "./log.ts";
-import { openApp } from "./open-app.ts";
+import { openApps } from "./open-app.ts";
 import { type AppEnv, finishSignIn, requireInsider, signOut, startSignIn } from "./sign-in.ts";
 import { receiveWebhook } from "./webhook.ts";
 
@@ -22,7 +22,9 @@ export function createServer(appInfo: AppInfo) {
   const server = new Hono<AppEnv>();
 
   server.use(async (c, next) => {
-    c.set("app", openApp(c.env));
+    const { app, homeApp } = openApps(c.env, appInfo);
+    c.set("app", app);
+    c.set("homeApp", homeApp);
     c.set("appInfo", appInfo);
     await next();
   });
@@ -30,7 +32,14 @@ export function createServer(appInfo: AppInfo) {
   server.get("/health", (c) => c.text("It runs."));
 
   if (findEventSource(appInfo) === "webhook") {
-    server.post("/", (c) => receiveWebhook({ app: c.get("app"), appInfo, request: c.req.raw }));
+    server.post("/", (c) => {
+      return receiveWebhook({
+        app: c.get("app"),
+        homeApp: c.get("homeApp"),
+        appInfo,
+        request: c.req.raw,
+      });
+    });
   }
 
   server.use(async (c, next) => {

@@ -3,7 +3,7 @@ import { sign as signSession } from "hono/jwt";
 import { test, vi } from "vitest";
 import type { DashboardData, PastRun } from "../src/server/dashboard-data.ts";
 import { EventPoller } from "../src/server/event-poller.ts";
-import { openApp } from "../src/server/open-app.ts";
+import { type AppSecrets, openApps } from "../src/server/open-app.ts";
 import { createServer } from "../src/server/server.ts";
 import type { AppInfo } from "../src/settings/app-info.ts";
 import {
@@ -70,6 +70,8 @@ const SECRETS = {
   APP_CLIENT_ID: "client",
   APP_CLIENT_SECRET: "client-secret",
 };
+
+const HOME_APP_ID = "2";
 
 type Fixtures = { driver: TestDriver };
 
@@ -142,7 +144,7 @@ type SettingsForm = { repository?: string; changes: object; origin?: string };
 
 type MemoryForm = MemoryTestModel & { version?: string };
 
-type NodeStart = { without: string[]; events?: string };
+type NodeStart = { without: string[] } & Pick<AppInfo, "events">;
 
 type EventsFailure = { status: number; headers: Record<string, string> };
 
@@ -186,6 +188,7 @@ export class TestDriver {
   private browser: Browser | undefined;
   private nodeServer: NodeServer | undefined;
   private setup: Setup | undefined;
+  private appInfo: AppInfo = appInfo;
   private server = createServer(appInfo);
   private sync: Sync | undefined;
 
@@ -614,8 +617,9 @@ export class TestDriver {
   }
 
   async restartServer() {
-    const app = openApp({ ...SECRETS, APP_PRIVATE_KEY: await privateKey });
-    this.poller = new EventPoller({ app, appInfo });
+    const { appInfo } = this;
+    const secrets = await this.readServerSecrets();
+    this.poller = new EventPoller({ ...openApps(secrets, appInfo), appInfo });
   }
 
   async pollEvents(): Promise<number> {
@@ -860,11 +864,11 @@ export class TestDriver {
     return sync.run({ version, answer });
   }
 
-  async startOnNode({ without, events }: NodeStart) {
+  async startOnNode({ without, ...changes }: NodeStart) {
     const { NodeServer } = await import("./fakes/node-server.ts");
-    const secrets = Object.entries({ ...SECRETS, APP_PRIVATE_KEY: await privateKey });
+    const secrets = Object.entries(await this.readServerSecrets());
     const known = secrets.filter(([name]) => !without.includes(name));
-    this.nodeServer = new NodeServer(Object.fromEntries(known), { ...appInfo, events });
+    this.nodeServer = new NodeServer(Object.fromEntries(known), { ...this.appInfo, ...changes });
   }
 
   openOnNode(path: string): Promise<NodeAnswerTestModel> {
@@ -926,20 +930,35 @@ export class TestDriver {
     this.state.suspendedAccounts.splice(this.state.suspendedAccounts.indexOf(account), 1);
   }
 
+  addHomeApp() {
+    this.state.homeAppId = HOME_APP_ID;
+    this.updateAppInfo({ hasHomeApp: true });
+  }
+
   addAccounts(accounts: string[] | undefined) {
     this.updateAppInfo({ accounts });
   }
 
   private updateAppInfo(changes: Partial<AppInfo>) {
-    const changed = { ...appInfo, ...changes };
-    this.state.homeFiles.set("app.json", JSON.stringify(changed));
-    this.server = createServer(changed);
+    this.appInfo = { ...this.appInfo, ...changes };
+    this.state.homeFiles.set("app.json", JSON.stringify(this.appInfo));
+    this.server = createServer(this.appInfo);
+  }
+
+  private async readServerSecrets(): Promise<AppSecrets> {
+    return {
+      ...SECRETS,
+      APP_PRIVATE_KEY: await privateKey,
+      ...(this.appInfo.hasHomeApp === true && {
+        HOME_APP_ID,
+        HOME_APP_PRIVATE_KEY: await privateKey,
+      }),
+    };
   }
 
   private async sendToServer(request: Request): Promise<Response> {
     return this.server.fetch(request, {
-      ...SECRETS,
-      APP_PRIVATE_KEY: await privateKey,
+      ...(await this.readServerSecrets()),
       ASSETS: { fetch: () => Promise.resolve(new Response("The page")) },
     });
   }

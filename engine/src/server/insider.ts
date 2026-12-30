@@ -10,10 +10,11 @@ import { filterData } from "./filter-data.ts";
 import { findRole } from "./find-role.ts";
 import { HomeRepository } from "./home-repository.ts";
 import { findCandidates } from "./find-candidates.ts";
+import type { Apps } from "./open-app.ts";
 
-type Visit = { app: App; appInfo: AppInfo; person: Person };
+type Visit = Apps & { appInfo: AppInfo; person: Person };
 
-type InsiderParts = Visit & {
+type InsiderParts = Omit<Visit, "homeApp"> & {
   home: HomeRepository;
   settings: SettingsFile;
 };
@@ -35,8 +36,8 @@ export class Insider {
     this.settings = settings;
   }
 
-  static async find({ app, appInfo, person }: Visit): Promise<Insider | null> {
-    const home = await HomeRepository.open(app, appInfo);
+  static async find({ app, homeApp, appInfo, person }: Visit): Promise<Insider | null> {
+    const home = await HomeRepository.open(homeApp, appInfo);
     const settings = await home.readSettings();
 
     return isAllowedIn(person, { appInfo, settings })
@@ -125,8 +126,7 @@ export class Insider {
   }
 
   private async mapInstalled(): Promise<Map<string, Installed>> {
-    const { app, appInfo, home } = this;
-    const accounts = await openAccounts({ app, appInfo, home: home.github });
+    const accounts = await openAccounts(this.app, this.appInfo);
 
     const installed = await Promise.all(
       accounts.map(async (github) => {

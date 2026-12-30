@@ -9,4 +9,5 @@ export type AppInfo = {
   events?: string;
   look?: string;
   remembersPeople?: boolean;
+  hasHomeApp?: boolean;
 };
