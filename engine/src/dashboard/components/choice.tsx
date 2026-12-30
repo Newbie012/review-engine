@@ -67,9 +67,11 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                   {option.note !== undefined && (
                     <span className="ml-auto text-xs text-muted-foreground">{option.note}</span>
                   )}
-                  <Select.ItemIndicator>
-                    <CheckIcon className="size-3.5" />
-                  </Select.ItemIndicator>
+                  <span className="-ml-3 size-3.5 shrink-0">
+                    <Select.ItemIndicator>
+                      <CheckIcon className="size-3.5" />
+                    </Select.ItemIndicator>
+                  </span>
                 </Select.Item>
               );
             })}
