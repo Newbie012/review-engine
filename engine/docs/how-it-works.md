@@ -29,7 +29,9 @@ The review runs on three machines. The first one reads the PR and writes tests, 
 
 You sign in to the dashboard with GitHub, and only admins and the people they approved get in. `approved` in `settings.json` has these people, and the roles that an admin chose for them. The browser keeps what the dashboard showed last, for a faster start, and deletes it after you sign out.
 
-The server checks approval and access on every request, so taking one away works at the next click. The dashboard can still show what it showed last for a few seconds, until the new data arrives. The same goes for tags and replies on GitHub, for the buttons in the main comment, and for a label that someone added by hand. A PR that the reviewer labeled itself, because it started by itself or after a tag or a click on `Review`, keeps its reviews until someone takes the label off or it pauses.
+The server checks approval and access on every request, so taking one away works at the next click. The same goes for tags and replies on GitHub, for the buttons in the main comment, and for a label that someone added by hand. A PR that the reviewer labeled itself, because it started by itself or after a tag or a click on `Review`, keeps its reviews until someone takes the label off or it pauses.
+
+After someone loses access, the dashboard can still show them what it showed last for a few seconds, until the new data arrives.
 
 ## What it saves, and where
 
