@@ -252,11 +252,7 @@ export class HomeRepository {
     await this.changeGuests({
       message: `Add ${guest.login} as a guest`,
       person,
-      change: ({ people }) => {
-        const current = people.find(({ id }) => id === guest.id);
-        const others = people.filter(({ id }) => id !== guest.id);
-        return { people: [...others, { ...current, ...guest }] };
-      },
+      change: ({ people }) => ({ people: [...people, guest] }),
     });
   }
 

@@ -1,6 +1,6 @@
 import { RequestError } from "octokit";
 import { GUEST_REVIEWS } from "../settings/paths.ts";
-import { type GuestLimits, isRate, type Rate, type Unit } from "../settings/guests.ts";
+import { type GuestLimits, isCount, isRate, type Rate, type Unit } from "../settings/guests.ts";
 import type { HomeRepository } from "./home-repository.ts";
 
 const QUIET_TIME = 2 * 60 * 1000;
@@ -47,6 +47,7 @@ export class GuestReviews {
       const byGuest = reviews.filter(({ guest }) => guest === pull.guest);
 
       const isFull =
+        !isCount(limits.perPull) ||
         ofPull.length >= limits.perPull ||
         isUsedUp(limits.perGuest, byGuest) ||
         isUsedUp(limits.together, reviews);

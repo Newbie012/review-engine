@@ -34,6 +34,9 @@ describe("guests on the settings page", () => {
     driver.createPull({ number: 5, author: driver.admin, isFork: true });
     const bot = driver.createPerson({ login: "renovate[bot]" });
     driver.createPull({ number: 6, author: bot, isFork: true });
+    const approved = driver.createPerson({ login: "dana" });
+    driver.createApproval(approved);
+    driver.createPull({ number: 7, author: approved, isFork: true });
     await driver.openPage({ person: driver.admin, path: "/settings" });
 
     // ACT
@@ -100,6 +103,23 @@ describe("guests on the settings page", () => {
     ]);
   });
 
+  it("should start a custom choice from what the guest has now", async ({ driver }) => {
+    // ARRANGE
+    const terms = { lastDay: "2099-01-31", limit: { count: 7, unit: "month" } } as const;
+    const { id } = driver.createGuest({ login: "gina", ...terms });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.selectOnPage({ label: "Last day of gina", option: "Custom…" });
+    await driver.pressOnPage("Save");
+    await driver.selectOnPage({ label: "Limit of gina", option: "Custom…" });
+    await driver.pressOnPage("Save");
+    const { settings } = await driver.readDashboard();
+
+    // ASSERT
+    expect(settings.guests?.people).toEqual([{ login: "gina", id, ...terms }]);
+  });
+
   it("should change nothing after Cancel", async ({ driver }) => {
     // ARRANGE
     driver.createGuest({ login: "gina" });
@@ -128,6 +148,19 @@ describe("guests on the settings page", () => {
       expect.stringMatching(/^otto ?5 a day ?Ended Jan 31, 2026$/),
       expect.stringMatching(/^sam ?5 a day ?Ended$/),
     ]);
+  });
+
+  it("should keep the last day of someone who is a guest already", async ({ driver }) => {
+    // ARRANGE
+    driver.createGuest({ login: "gina" });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await addGuestOnPage(driver, "gina");
+
+    // ASSERT
+    expect(driver.readPage()).toContain("gina is a guest already.");
+    expect(driver.listPageItems()).toEqual([expect.stringMatching(/^gina ?5 a day ?No end$/)]);
   });
 
   it("should say why someone can't be a guest", async ({ driver }) => {
