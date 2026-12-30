@@ -739,7 +739,17 @@ class HomeFiles {
       return { header: { name: `${top}/${path}`, size: body.length, type: "file" as const }, body };
     });
 
-    return new Blob([await packTar(files)]).stream().pipeThrough(new CompressionStream("gzip"));
+    const folders = files.flatMap(({ header: { name } }) => {
+      return [...name.matchAll(/\//g)].map(({ index }) => name.slice(0, index + 1));
+    });
+
+    const entries = [...new Set(folders)].map((name) => {
+      return { header: { name, size: 0, type: "directory" as const } };
+    });
+
+    return new Blob([await packTar([...entries, ...files])])
+      .stream()
+      .pipeThrough(new CompressionStream("gzip"));
   }
 
   private async readTree(path: string): Promise<TreeObject | null> {
