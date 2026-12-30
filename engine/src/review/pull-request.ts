@@ -64,7 +64,7 @@ export class PullRequest {
   }
 
   readGuestInfo() {
-    const { user, head, base, draft, state, labels } = this.repository.read<PullRequestInfo>(
+    const { user, head, base, draft, state } = this.repository.read<PullRequestInfo>(
       `pulls/${this.number}`,
     );
 
@@ -73,7 +73,6 @@ export class PullRequest {
       isReady:
         state === "open" &&
         !draft &&
-        !labels.some(({ name }) => name === appInfo.name) &&
         head.repo?.full_name !== this.repository.name &&
         base.ref === base.repo.default_branch,
     };

@@ -99,16 +99,21 @@ describe("run for a guest", () => {
     expect(outputs.mode).toBe("skip");
   });
 
-  it("should leave a PR with the label to the run of the label", async ({ driver }) => {
+  it("should follow the rules of the label when the PR has it", async ({ driver }) => {
     // ARRANGE
     const author = driver.createGuest({ login: "gina" });
-    const pull = driver.createPull({ author, isFork: true, labeledBy: driver.admin });
+    const byAdmin = driver.createPull({ author, isFork: true, labeledBy: driver.admin });
+    const byGuest = driver.createPull({ number: 8, author, isFork: true, labeledBy: author });
+    const run = { trigger: "review", startedBy: "gina" };
 
     // ACT
-    const { outputs } = await driver.startRun({ trigger: "review", pull, startedBy: "gina" });
+    const ofAdmin = await driver.startRun({ ...run, pull: byAdmin });
+    const ofGuest = await driver.startRun({ ...run, pull: byGuest });
 
     // ASSERT
-    expect(outputs.mode).toBe("skip");
+    expect(ofAdmin.outputs.mode).toBe("review");
+    expect(ofGuest.outputs.mode).toBe("skip");
+    expect(driver.listLabels({ pull: byAdmin })).toEqual([]);
   });
 
   it("should skip a run that someone else started without a label", async ({ driver }) => {

@@ -73,7 +73,7 @@ function findMode(): string {
   const isCheckedByServer = trigger === "again" || trigger === "reply";
   const isAfterReview = trigger === "learn" && progress.reviews > 0;
 
-  if (isGuestRun) {
+  if (isGuestRun && !isLabeled) {
     const isReviewed = progress.guestSha === sha && !isRepeated;
 
     if (isReviewed || !pull.readGuestInfo().isReady) {
