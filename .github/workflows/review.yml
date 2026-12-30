@@ -123,6 +123,8 @@ jobs:
         run: node engine/src/review/start.ts
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          QUIET_SECONDS: "120"
+          STARTED_BY: ${{ inputs.started-by }}
           TRIGGER: ${{ inputs.trigger }}
           APP_SLUG: ${{ steps.token.outputs.app-slug }}
       - name: Create read token

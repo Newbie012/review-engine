@@ -15,6 +15,9 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | **Access**      | What GitHub lets a person do in a repository, such as `write`. The role follows from it, unless an admin chose one.                                         |                        |
 | **Insider**     | A person who can come in: an admin, or someone with an approval.                                                                                            | visitor, member        |
 | **Stranger**    | A person without an approval.                                                                                                                               | visitor, anyone else   |
+| **Guest**       | A person from outside whose PRs from forks an admin wants reviewed. Has no approval and no role. Only with the feature `guests`.                            | contributor, visitor   |
+| **Limit**       | How many reviews guests can get: for one PR, for one guest, or together. With a **unit** (hour, day, week or month), it's a `Rate` in the code.             | quota, budget          |
+| **Last day**    | The last day on which a guest gets reviews. With a limit of their own, it's `GuestTerms` in the code.                                                       | expiration             |
 | **Author**      | The person who opened a PR.                                                                                                                                 |                        |
 | **Participant** | A person who opened a PR, commented on it or reviewed it. Adding the label or merging it isn't enough.                                                      | commenter              |
 | **Contributor** | The author, when it's about the memory.                                                                                                                     |                        |
@@ -35,6 +38,7 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | **Image**           | The server and the dashboard packed to run with Docker.                                                                                | container       |
 | **Dashboard**       | The pages at the address in `site`.                                                                                                    | admin panel, UI |
 | **Last dashboard**  | The data that the dashboard showed last. The browser keeps it, and shows it while the new data loads.                                  | cache, snapshot |
+| **Feature**         | Something that not every home needs. It's off until `features` in `app.json` names it, and then as if it didn't exist.                 | flag, plugin    |
 | **Look**            | What a home's comments and dashboard show for a score and a severity: its own pictures, or plain **rings** and **badges**.             | theme, style    |
 | **Logo**            | What the dashboard shows next to its name: the one in `app.json`, or with **rings** a ring in the colours of all scores.               | icon, avatar    |
 | **Log**             | One line of the server for each sign-in, change, start and refusal.                                                                    | audit trail     |

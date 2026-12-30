@@ -1,5 +1,5 @@
 import { unpackTar } from "modern-tar";
-import type { App, Octokit } from "octokit";
+import { type App, type Octokit, RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { MEMORY, METRICS, SETTINGS, toMemoryPath } from "../settings/paths.ts";
 import { isOptedIn } from "../settings/people.ts";
@@ -43,6 +43,8 @@ type ReviewStart = {
   "commented-at": string;
   "started-by": string;
 };
+
+type SavedFile = { path: string; message: string; text: string; sha: string };
 
 type StartedRun = { trigger: string; repository: string; number: number; since: string };
 
@@ -255,6 +257,25 @@ export class HomeRepository {
     }
   }
 
+  async readFile(path: string): Promise<Memory> {
+    try {
+      const { data } = await this.github.rest.repos.getContent({ ...this.name, path });
+      return "content" in data
+        ? { text: decode(data.content), sha: data.sha }
+        : { text: "", sha: "" };
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 404) {
+        return { text: "", sha: "" };
+      }
+
+      throw error;
+    }
+  }
+
+  async saveFile(file: SavedFile) {
+    await this.commit(file);
+  }
+
   private async readSettingsFile(): Promise<{ settings: SettingsFile; sha: string }> {
     const { data } = await this.github.rest.repos.getContent({
       ...this.name,
@@ -268,15 +289,7 @@ export class HomeRepository {
     return { settings: JSON.parse(decode(data.content)), sha: data.sha };
   }
 
-  private async commit(commit: {
-    path: string;
-    message: string;
-    text: string;
-    sha: string;
-    person: Person;
-  }) {
-    const { path, message, text, sha, person } = commit;
-
+  private async commit({ path, message, text, sha, person }: SavedFile & { person?: Person }) {
     await this.github.rest.repos.createOrUpdateFileContents({
       ...this.name,
       path,
@@ -284,7 +297,7 @@ export class HomeRepository {
       content: encode(text),
       sha: sha === "" ? undefined : sha,
       request: { retries: 0 },
-      author: {
+      author: person && {
         name: person.login,
         email: `${person.id}+${person.login}@users.noreply.github.com`,
       },

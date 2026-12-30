@@ -10,4 +10,5 @@ export type AppInfo = {
   look?: string;
   remembersPeople?: boolean;
   apps?: string;
+  features?: string[];
 };

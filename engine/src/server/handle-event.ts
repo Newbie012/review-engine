@@ -6,9 +6,10 @@ import { HomeRepository } from "./home-repository.ts";
 import { isAllowed } from "./is-allowed.ts";
 import { writeLog } from "./log.ts";
 import { type Apps, openInstallation } from "./open-app.ts";
+import { isLabeledByGuest, startGuestReview } from "./start-guest-review.ts";
 import { findTrigger, type WebhookEvent } from "./trigger.ts";
 
-type ReceivedEvent = Apps & {
+export type ReceivedEvent = Apps & {
   appInfo: AppInfo;
   name: string | null;
   event: WebhookEvent;
@@ -24,7 +25,7 @@ export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
   });
 
   if (trigger === null || !isInAccounts(event.repository.owner.login, appInfo)) {
-    return false;
+    return startGuestReview(received);
   }
 
   const { owner, name } = event.repository;
@@ -65,6 +66,10 @@ export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
       writeLog({ ...line, outcome: "refused" });
     }
 
+    return startGuestReview(received);
+  }
+
+  if (await isLabeledByGuest(received, home)) {
     return false;
   }
 

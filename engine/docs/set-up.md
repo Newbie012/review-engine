@@ -28,6 +28,7 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
   - The picture itself, such as `data:image/svg+xml,...`. Then it needs no address. `jq -rR -s '"data:image/svg+xml," + @uri' logo.svg` prints it.
 - `remembersPeople`: write `false` when it shouldn't learn about the PRs of single people. What it already remembers stays until an admin deletes it.
 - `apps`: `"single"` or `"split"`. Without it, one app does everything. With `"split"`, there are [two apps](#two-apps), and the one on your code can only read it.
+- `features`: [more things it can do](features.md), such as `["guests"]`. Without it, none of them is on.
 
 After you change it, restart the server on Node, or run `pnpm run deploy` for Cloudflare.
 

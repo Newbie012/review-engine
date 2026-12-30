@@ -19,6 +19,7 @@ export type Progress = {
   findings: OpenFinding[];
   lastNumber: number;
   readAt: string;
+  guestSha?: string;
 };
 
 export type Status = { state: "pending" | "success" | "failure" | "error"; description: string };

@@ -106,6 +106,7 @@ export class GitHubState {
   readonly deliveryRequests: string[] = [];
   readonly reactionsByPeople: { commentId: number; login: string }[] = [];
   isStartBroken = false;
+  changeAfterRead: (() => void) | undefined;
   forbiddenPath: string | undefined;
   eventsFailure: { status: number; headers: Record<string, string> } | undefined;
   personOnGitHub: PersonTestModel | undefined;
@@ -423,7 +424,13 @@ function addPullRoutes(github: Hono, state: GitHubState) {
     return c.json(pulls.map(toPullRequest));
   });
 
-  github.get(PULL, (c) => c.json(toPullRequest(findPull(state, c))));
+  github.get(PULL, (c) => {
+    const pull = toPullRequest(findPull(state, c));
+    state.changeAfterRead?.();
+    state.changeAfterRead = undefined;
+    return c.json(pull);
+  });
+
   github.get(`${PULL}/files`, (c) => c.json(findPull(state, c).pull.files));
 
   github.get(`${ISSUE}/labels`, (c) => {
@@ -717,9 +724,10 @@ class HomeFiles {
   }
 
   async save(path: string, { message, content, sha, author }: FileChange): Promise<boolean> {
+    const before = this.state.homeFiles.get(path);
     const current = await this.find(path);
 
-    if (current?.sha !== sha) {
+    if (current?.sha !== sha || this.state.homeFiles.get(path) !== before) {
       return false;
     }
 
@@ -835,6 +843,8 @@ function toPullRequest({ pull, labels }: PullState) {
     user: toUser(pull.author),
     labels: labels.map((name) => ({ name })),
     head: { sha: pull.sha, repo: { full_name: repository } },
+    base: { ref: pull.into, repo: { default_branch: "main" } },
+    state: pull.isClosed ? "closed" : "open",
     created_at: pull.openedAt,
   };
 }
@@ -853,5 +863,5 @@ function toLabels({ labels }: PullState) {
 
 function toRepository(fullName: string) {
   const [login = "", name = ""] = fullName.split("/");
-  return { name, full_name: fullName, owner: { login } };
+  return { name, full_name: fullName, default_branch: "main", owner: { login } };
 }
