@@ -35,7 +35,7 @@ These look like mistakes, but are on purpose:
 - `review/start.ts` also looks at who added the label, and a run that it skips says nothing on the PR. Try a label from each kind of person, and after they lost access.
 - A run has several jobs. What the first job reads can be older than what a later job reads. Try a comment or a push between two jobs.
 - A run resumes the PR's last session from the cache, and no test covers this. Every run can read the whole cache, so each PR's sessions are encrypted with a key of their own, made from the app's private key. With a new private key, the next review starts a new session. When the session returns nothing, the step `new-session` repeats the same inputs without `--resume`. When a run is repeated or needs newer data, check in `review.yml` what Claude still has from before.
-- `review.yml` deletes `.git` and `settings.json` before Claude starts, because they hold data of other repositories.
+- The job `review` has no access to the home, because the home holds data of other repositories. The job `start` hands it only the files that this review needs, in `Pack files`. A new file that Claude or a script in `review` reads has to be added there.
 - `review.yml` writes `://` as `:\/\/` in the result, because GitHub can take an address for a secret, and then drops the whole result.
 - `review.yml` gets Claude Code from the action, and `review-fork.yml` from npm. Keep both on the same version.
 - `review/instructions.md` is behaviour too. Look for sentences that disagree on one case, or leave out a role.
