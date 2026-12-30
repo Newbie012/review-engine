@@ -17,6 +17,7 @@ type ChoiceProps<T> = {
 export function Choice<T extends string | number | null>(props: ChoiceProps<T>) {
   const { label, value, shown, options, icon: ChoiceIcon, onChange } = props;
   const { isLocked = false, isSaving = false } = props;
+  const hasNotes = options.some(({ note }) => note !== undefined);
 
   return (
     <Select.Root
@@ -51,7 +52,8 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                   key={option.value}
                   value={option.value}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-6 rounded-lg px-3 py-2 outline-none select-none data-highlighted:bg-foreground/8",
+                    "flex cursor-pointer items-center gap-6 rounded-lg px-3 py-2 outline-none select-none data-highlighted:bg-foreground/8",
+                    !hasNotes && "justify-between",
                     option.isApart &&
                       "relative mt-3 before:absolute before:inset-x-3 before:-top-1.5 before:border-t before:border-border",
                   )}
@@ -64,14 +66,14 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                       </span>
                     )}
                   </span>
+                  <Select.ItemIndicator className={cn(hasNotes && "-ml-4")}>
+                    <CheckIcon className="size-3.5" />
+                  </Select.ItemIndicator>
                   {option.note !== undefined && (
-                    <span className="ml-auto text-xs text-muted-foreground">{option.note}</span>
+                    <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                      {option.note}
+                    </span>
                   )}
-                  <span className="-ml-3 size-3.5 shrink-0">
-                    <Select.ItemIndicator>
-                      <CheckIcon className="size-3.5" />
-                    </Select.ItemIndicator>
-                  </span>
                 </Select.Item>
               );
             })}
