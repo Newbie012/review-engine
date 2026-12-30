@@ -1,8 +1,8 @@
 import type { App, Octokit } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 
-export function isInAccounts(login: string, { home, accounts = [] }: AppInfo): boolean {
-  const [owner = ""] = home.split("/");
+export function isInAccounts(login: string, { repository, accounts = [] }: AppInfo): boolean {
+  const [owner = ""] = repository.split("/");
   return [owner, ...accounts].some((account) => account.toLowerCase() === login.toLowerCase());
 }
 

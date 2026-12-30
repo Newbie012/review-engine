@@ -22,9 +22,9 @@ export function createServer(appInfo: AppInfo) {
   const server = new Hono<AppEnv>();
 
   server.use(async (c, next) => {
-    const { app, homeApp } = openApps(c.env, appInfo);
+    const { app, internalApp } = openApps(c.env, appInfo);
     c.set("app", app);
-    c.set("homeApp", homeApp);
+    c.set("internalApp", internalApp);
     c.set("appInfo", appInfo);
     await next();
   });
@@ -35,7 +35,7 @@ export function createServer(appInfo: AppInfo) {
     server.post("/", (c) => {
       return receiveWebhook({
         app: c.get("app"),
-        homeApp: c.get("homeApp"),
+        internalApp: c.get("internalApp"),
         appInfo,
         request: c.req.raw,
       });

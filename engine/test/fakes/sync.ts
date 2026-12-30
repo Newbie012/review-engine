@@ -14,13 +14,13 @@ const PULL = "https://github.com/pull/1";
 const GH = `#!/bin/sh
 cd "$HOME"
 case "$*" in
-  "repo clone ${app.home} "*" -- --quiet --depth 1")
+  "repo clone ${app.repository} "*" -- --quiet --depth 1")
     exec git clone --quiet --depth 1 "file://$HOME/home.git" "$4" ;;
-  "pr list -R ${app.home} --head ${BRANCH} --state open --json url,isCrossRepository")
+  "pr list -R ${app.repository} --head ${BRANCH} --state open --json url,isCrossRepository")
     echo '[{ "url": "https://github.com/pull/2", "isCrossRepository": true }'
     [ ! -e title ] || echo ', { "url": "${PULL}", "isCrossRepository": false }'
     echo ']' ;;
-  "pr create -R ${app.home} --head ${BRANCH} --title "*" --body "*)
+  "pr create -R ${app.repository} --head ${BRANCH} --title "*" --body "*)
     [ ! -e title ] && git -C home.git rev-parse --quiet --verify ${BRANCH} || exit 1
     printf '%s' "$8" > title ;;
   "pr edit ${PULL} --title "*" --body "*)
@@ -106,7 +106,7 @@ export class Sync {
   }
 
   run({ version, answer }: Start): SyncTestModel {
-    const args = version === undefined ? [app.home] : [app.home, version];
+    const args = version === undefined ? [app.repository] : [app.repository, version];
 
     const { stdout, stderr } = spawnSync(process.execPath, [SCRIPT, ...args], {
       cwd: this.engine,

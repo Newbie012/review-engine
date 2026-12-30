@@ -1,5 +1,5 @@
 export type AppInfo = {
-  home: string;
+  repository: string;
   name: string;
   site: string;
   admins: string[];
@@ -9,5 +9,5 @@ export type AppInfo = {
   events?: string;
   look?: string;
   remembersPeople?: boolean;
-  hasHomeApp?: boolean;
+  apps?: string;
 };

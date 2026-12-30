@@ -1,12 +1,13 @@
 import { App, Octokit } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
+import { hasSplitApps } from "../settings/split-apps.ts";
 import type { Env } from "./env.ts";
 
 const GitHub = Octokit.defaults({ throttle: { enabled: false } });
 
 export type AppSecrets = Omit<Env, "ASSETS">;
 
-export type Apps = { app: App; homeApp: App };
+export type Apps = { app: App; internalApp: App };
 
 export function openApps(secrets: AppSecrets, appInfo: AppInfo): Apps {
   const app = new App({
@@ -17,13 +18,15 @@ export function openApps(secrets: AppSecrets, appInfo: AppInfo): Apps {
     oauth: { clientId: secrets.APP_CLIENT_ID, clientSecret: secrets.APP_CLIENT_SECRET },
   });
 
-  return { app, homeApp: appInfo.hasHomeApp === true ? openHomeApp(secrets) : app };
+  return { app, internalApp: hasSplitApps(appInfo) ? openInternalApp(secrets) : app };
 }
 
-function openHomeApp({ HOME_APP_ID, HOME_APP_PRIVATE_KEY }: AppSecrets): App {
-  if (HOME_APP_ID === undefined || HOME_APP_PRIVATE_KEY === undefined) {
-    throw new Error("Set HOME_APP_ID and HOME_APP_PRIVATE_KEY, because app.json has hasHomeApp.");
+function openInternalApp({ INTERNAL_APP_ID, INTERNAL_APP_PRIVATE_KEY }: AppSecrets): App {
+  if (INTERNAL_APP_ID === undefined || INTERNAL_APP_PRIVATE_KEY === undefined) {
+    throw new Error(
+      'Set INTERNAL_APP_ID and INTERNAL_APP_PRIVATE_KEY, because "apps" in app.json is "split".',
+    );
   }
 
-  return new App({ Octokit: GitHub, appId: HOME_APP_ID, privateKey: HOME_APP_PRIVATE_KEY });
+  return new App({ Octokit: GitHub, appId: INTERNAL_APP_ID, privateKey: INTERNAL_APP_PRIVATE_KEY });
 }

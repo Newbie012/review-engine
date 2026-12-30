@@ -202,7 +202,7 @@ describe("end of a review", () => {
     const markdown = driver.findMainComment({ pull })?.markdown;
 
     // ASSERT
-    const rings = `https://github.com/${app.home}/raw/${HOME_COMMIT}/engine/src/dashboard/public/rings`;
+    const rings = `https://github.com/${app.repository}/raw/${HOME_COMMIT}/engine/src/dashboard/public/rings`;
     expect(markdown).toContain(`src="${rings}/5-light.svg"`);
     expect(markdown).toContain(`srcset="${rings}/5-dark.svg"`);
     expect(markdown).toContain(`src="${rings}/again-light.svg"`);
@@ -221,7 +221,7 @@ describe("end of a review", () => {
     // ASSERT
     const rings = "https://github.com/octocat/engine/raw/c0ffee/engine/src/dashboard/public/rings";
     expect(markdown).toContain(`src="${rings}/5-light.svg"`);
-    expect(markdown).not.toContain(`${app.home}/raw/`);
+    expect(markdown).not.toContain(`${app.repository}/raw/`);
   });
 
   it("should use rings and words instead of other pictures", async ({ driver }) => {
@@ -337,7 +337,7 @@ describe("end of a review", () => {
 
   it("should hide a fixed finding when the app can't change code", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     const pull = driver.createPull({ labeledBy: driver.admin });
 
     await driver.reviewPull({

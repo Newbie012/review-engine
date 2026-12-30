@@ -1,3 +1,4 @@
+import { hasSplitApps } from "../settings/split-apps.ts";
 import type { Person } from "../settings/settings.ts";
 import { appInfo } from "./app-info.ts";
 import type { ChangedFile, GitHubRepository } from "./github.ts";
@@ -156,7 +157,7 @@ export class PullRequest {
 
       if (!isResolved && comment?.viewerDidAuthor && commentIds.includes(comment.databaseId)) {
         this.repository.query(
-          appInfo.hasHomeApp === true
+          hasSplitApps(appInfo)
             ? `mutation { minimizeComment(input: { subjectId: "${comment.id}", classifier: RESOLVED }) { minimizedComment { isMinimized } } }`
             : `mutation { resolveReviewThread(input: { threadId: "${id}" }) { thread { id } } }`,
         );

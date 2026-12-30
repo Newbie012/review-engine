@@ -269,7 +269,7 @@ export class WorkflowRunner {
         HOME: this.dir,
         GH_SERVER: this.gh.address,
         GITHUB_OUTPUT: outputFile,
-        GITHUB_REPOSITORY: app.home,
+        GITHUB_REPOSITORY: app.repository,
         GITHUB_RUN_ID: String(run.id),
         GITHUB_RUN_ATTEMPT: "1",
         GITHUB_SHA: HOME_COMMIT,

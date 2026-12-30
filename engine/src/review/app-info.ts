@@ -8,7 +8,7 @@ export const hasRings = appInfo.look === "rings";
 
 const version = process.env["GITHUB_SHA"] ?? "HEAD";
 
-const engineInHome = `https://github.com/${appInfo.home}/raw/${version}/engine`;
+const engineInHome = `https://github.com/${appInfo.repository}/raw/${version}/engine`;
 
 const engine = process.env["ENGINE_ADDRESS"] ?? engineInHome;
 

@@ -46,9 +46,9 @@ describe("start of a review", () => {
     expect(outputs).toMatchObject({ "code-access": "write" });
   });
 
-  it("should only read the code when the home has its own app", async ({ driver }) => {
+  it("should only read the code with two apps", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     const pull = driver.createPull({ labeledBy: driver.admin });
 
     // ACT

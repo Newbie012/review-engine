@@ -4,6 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseEnv } from "node:util";
 import { App } from "octokit";
 import { appInfo } from "../review/app-info.ts";
+import { hasSplitApps } from "../settings/split-apps.ts";
 import { registerApp } from "./register-app.ts";
 
 const SECRETS_FILE = "secrets.env";
@@ -18,7 +19,7 @@ const SECRETS = [
 
 if (existsSync(SECRETS_FILE)) {
   console.log(`Going on with the app in ${SECRETS_FILE}. To create another one, move it away.`);
-} else if (appInfo.hasHomeApp === true) {
+} else if (hasSplitApps(appInfo)) {
   throw new Error("Create both apps by hand, as engine/docs/set-up.md says.");
 } else {
   await createApp();
@@ -31,10 +32,12 @@ if (app.client_id !== APP_CLIENT_ID) {
   throw new Error(`The APP_CLIENT_ID in ${SECRETS_FILE} isn't the one of ${app.html_url}.`);
 }
 
-runGh({ args: ["variable", "set", "APP_CLIENT_ID", "-R", appInfo.home, "--body", APP_CLIENT_ID] });
+runGh({
+  args: ["variable", "set", "APP_CLIENT_ID", "-R", appInfo.repository, "--body", APP_CLIENT_ID],
+});
 
 runGh({
-  args: ["secret", "set", "APP_PRIVATE_KEY", "-R", appInfo.home],
+  args: ["secret", "set", "APP_PRIVATE_KEY", "-R", appInfo.repository],
   input: APP_PRIVATE_KEY.replaceAll("\\n", "\n"),
 });
 
@@ -45,7 +48,7 @@ if (app.slug !== appInfo.name) {
 }
 
 console.log("Start the server with the secrets, as engine/docs/set-up.md says.");
-console.log(`Then choose the app's repositories, with ${appInfo.home} among them:`);
+console.log(`Then choose the app's repositories, with ${appInfo.repository} among them:`);
 console.log(`${app.html_url}/installations/new`);
 
 function readSecrets(): NodeJS.Dict<string> {
@@ -77,7 +80,7 @@ async function findApp() {
 }
 
 async function createApp() {
-  const [owner = ""] = appInfo.home.split("/");
+  const [owner = ""] = appInfo.repository.split("/");
   const app = await registerApp(owner);
   const privateKey = createPrivateKey(app.pem).export({ type: "pkcs8", format: "pem" }).toString();
 

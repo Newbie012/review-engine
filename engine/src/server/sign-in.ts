@@ -17,7 +17,7 @@ type Cookie = { name: CookieName; claims: object; maxAge: number };
 
 type Variables = {
   app: App;
-  homeApp: App;
+  internalApp: App;
   appInfo: AppInfo;
   insider: Insider;
   person?: Person;
@@ -48,7 +48,7 @@ async function checkApproval(c: Context<AppEnv>, person: Person): Promise<Inside
 
   const insider = await Insider.find({
     app: c.get("app"),
-    homeApp: c.get("homeApp"),
+    internalApp: c.get("internalApp"),
     appInfo: c.get("appInfo"),
     person,
   });

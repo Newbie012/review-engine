@@ -40,7 +40,9 @@ describe("dashboard data", () => {
     // ASSERT
     expect(data).toMatchObject({
       repositories: ["acme/shop", "acme/api"],
-      runs: [{ ...metrics, address: `https://github.com/${app.home}/actions/runs/31/attempts/2` }],
+      runs: [
+        { ...metrics, address: `https://github.com/${app.repository}/actions/runs/31/attempts/2` },
+      ],
       memories: { "acme/shop": { text: "- Shoes come in pairs.\n" } },
       settings: { defaults: driver.defaultSettings, repositories: {} },
     });

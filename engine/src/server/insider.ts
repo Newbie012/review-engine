@@ -14,7 +14,7 @@ import type { Apps } from "./open-app.ts";
 
 type Visit = Apps & { appInfo: AppInfo; person: Person };
 
-type InsiderParts = Omit<Visit, "homeApp"> & {
+type InsiderParts = Omit<Visit, "internalApp"> & {
   home: HomeRepository;
   settings: SettingsFile;
 };
@@ -36,8 +36,8 @@ export class Insider {
     this.settings = settings;
   }
 
-  static async find({ app, homeApp, appInfo, person }: Visit): Promise<Insider | null> {
-    const home = await HomeRepository.open(homeApp, appInfo);
+  static async find({ app, internalApp, appInfo, person }: Visit): Promise<Insider | null> {
+    const home = await HomeRepository.open(internalApp, appInfo);
     const settings = await home.readSettings();
 
     return isAllowedIn(person, { appInfo, settings })
@@ -98,7 +98,7 @@ export class Insider {
 
     return {
       login: this.person.login,
-      home: this.appInfo.home,
+      home: this.appInfo.repository,
       admins: listAdmins(this),
       isAdmin: this.isAdmin,
       isOptedIn: isOptedIn(this.person, this.settings),
