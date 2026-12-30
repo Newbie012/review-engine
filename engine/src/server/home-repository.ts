@@ -3,7 +3,7 @@ import { type App, type Octokit, RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { MEMORY, METRICS, SETTINGS, toMemoryPath } from "../settings/paths.ts";
 import { hasFeature } from "../settings/features.ts";
-import { findGuests, type GuestLimits, type Guests } from "../settings/guests.ts";
+import { findGuests, type Guest, type GuestLimits, type Guests } from "../settings/guests.ts";
 import { isOptedIn } from "../settings/people.ts";
 import type { RepositoryRole, Role } from "../settings/roles.ts";
 import type { Approval, Person, Settings, SettingsFile } from "../settings/settings.ts";
@@ -248,7 +248,7 @@ export class HomeRepository {
     });
   }
 
-  async addGuest(guest: Person, person: Person) {
+  async addGuest(guest: Guest, person: Person) {
     await this.changeGuests({
       message: `Add ${guest.login} as a guest`,
       person,

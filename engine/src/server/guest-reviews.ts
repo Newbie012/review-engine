@@ -5,7 +5,8 @@ import type { HomeRepository } from "./home-repository.ts";
 
 const QUIET_TIME = 2 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
-const KEPT = 90 * 24 * ONE_HOUR;
+const ONE_DAY = 24 * ONE_HOUR;
+const KEPT = 90 * ONE_DAY;
 const MOST_TRIES = 8;
 const LONGEST_PAUSE = 300;
 
@@ -35,13 +36,15 @@ export class GuestReviews {
         return { reviews: null, result: "covered" };
       }
 
+      const lastDay = reviews.filter(({ at }) => Date.parse(at) > now - ONE_DAY);
       const lastHour = reviews.filter(({ at }) => Date.parse(at) > now - ONE_HOUR);
       const byGuest = lastHour.filter(({ guest }) => guest === pull.guest);
 
       const isFull =
         ofPull.length >= limits.perPull ||
         byGuest.length >= limits.perHourEach ||
-        lastHour.length >= limits.perHour;
+        lastHour.length >= limits.perHour ||
+        lastDay.length >= limits.perDay;
 
       if (isFull) {
         return { reviews: null, result: "limited" };

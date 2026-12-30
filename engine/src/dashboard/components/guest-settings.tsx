@@ -1,7 +1,12 @@
 import { TrashIcon } from "@phosphor-icons/react";
 import { type FormEvent, useId, useState } from "react";
-import { type GuestLimits, MOST_GUEST_REVIEWS } from "../../settings/guests.ts";
-import type { Person } from "../../settings/settings.ts";
+import {
+  type Guest,
+  type GuestLimits,
+  isOver,
+  MOST_GUEST_REVIEWS,
+  toDay,
+} from "../../settings/guests.ts";
 import { Hint } from "@/components/hint";
 import { PersonName } from "@/components/person-name";
 import { NumberInput, SaveResult } from "@/components/settings-form";
@@ -10,14 +15,18 @@ import { Input } from "@/components/ui/input";
 import { addGuest, removeGuest, saveGuestLimits } from "@/lib/api";
 import { toLogin } from "@/lib/candidates";
 import { useSave } from "@/lib/dashboard";
+import { formatDate } from "@/lib/format";
+
+const FIRST_STAY = 90 * 24 * 60 * 60 * 1000;
 
 const LIMITS: { name: keyof GuestLimits; title: string }[] = [
   { name: "perPull", title: "Reviews of one PR" },
   { name: "perHourEach", title: "Reviews in an hour, for one guest" },
   { name: "perHour", title: "Reviews in an hour, for all guests" },
+  { name: "perDay", title: "Reviews in a day, for all guests" },
 ];
 
-type GuestSettingsProps = { guests: Partial<GuestLimits> & { people?: Person[] } };
+type GuestSettingsProps = { guests: Partial<GuestLimits> & { people?: Guest[] } };
 
 export function GuestSettings({ guests }: GuestSettingsProps) {
   const { people = [], ...limits } = guests;
@@ -27,7 +36,7 @@ export function GuestSettings({ guests }: GuestSettingsProps) {
       <h2>Guests</h2>
       <p className="text-pretty text-muted-foreground">
         People from outside whose PRs from forks get reviews by themselves. They can't do anything
-        else here, and don't have to set anything up.
+        else here, and don't have to set anything up. To change someone's last day, add them again.
       </p>
       <GuestList people={people} />
       <LimitsForm saved={limits} />
@@ -35,15 +44,18 @@ export function GuestSettings({ guests }: GuestSettingsProps) {
   );
 }
 
-type GuestListProps = { people: Person[] };
+type GuestListProps = { people: Guest[] };
 
 function GuestList({ people }: GuestListProps) {
   const [text, setText] = useState("");
+  const [lastDay, setLastDay] = useState(() => toDay(new Date(Date.now() + FIRST_STAY)));
   const { mutate, isPending, error } = useSave((save: () => Promise<unknown>) => save());
 
   const add = (event: FormEvent) => {
     event.preventDefault();
-    mutate(() => addGuest(toLogin(text)), { onSuccess: () => setText("") });
+    mutate(() => addGuest({ login: toLogin(text), lastDay: lastDay || undefined }), {
+      onSuccess: () => setText(""),
+    });
   };
 
   return (
@@ -56,6 +68,15 @@ function GuestList({ people }: GuestListProps) {
           readOnly={isPending}
           onChange={({ target }) => setText(target.value)}
         />
+        <Input
+          type="date"
+          aria-label="Last day"
+          className="w-40 shrink-0"
+          min={toDay(new Date())}
+          value={lastDay}
+          readOnly={isPending}
+          onChange={({ target }) => setLastDay(target.value)}
+        />
         <Button type="submit" disabled={isPending || toLogin(text) === ""}>
           Add guest
         </Button>
@@ -63,7 +84,7 @@ function GuestList({ people }: GuestListProps) {
       <ul aria-label="Guests" className="mt-3 divide-y">
         {people.map((person) => (
           <li key={person.id} className="flex h-13 items-center justify-between">
-            <PersonName login={person.login} id={person.id} name={null} />
+            <PersonName login={person.login} id={person.id} name={describeStay(person)} />
             <Hint text="Remove">
               <Button
                 variant="ghost"
@@ -83,14 +104,22 @@ function GuestList({ people }: GuestListProps) {
   );
 }
 
+function describeStay(guest: Guest): string {
+  if (guest.lastDay === undefined) {
+    return "No last day";
+  }
+
+  return `${isOver(guest) ? "Ended" : "Until"} ${formatDate(guest.lastDay)}`;
+}
+
 type LimitsFormProps = { saved: Partial<GuestLimits> };
 
 function LimitsForm({ saved }: LimitsFormProps) {
   const id = useId();
   const [draft, setDraft] = useState<Partial<GuestLimits>>({});
   const { mutate, isPending, isSuccess, error } = useSave(saveGuestLimits);
-  const { perPull = 1, perHourEach = 1, perHour = 1 } = { ...saved, ...draft };
-  const limits = { perPull, perHourEach, perHour };
+  const { perPull = 1, perHourEach = 1, perHour = 1, perDay = 1 } = { ...saved, ...draft };
+  const limits = { perPull, perHourEach, perHour, perDay };
   const isChanged = LIMITS.some(({ name }) => limits[name] !== saved[name]);
 
   const save = (event: FormEvent) => {

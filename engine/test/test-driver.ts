@@ -173,6 +173,10 @@ export async function signInAsAdmin({ driver }: Fixtures) {
   await driver.signIn({ person: driver.admin });
 }
 
+export function toDay({ daysFromNow }: { daysFromNow: number }): string {
+  return new Date(Date.now() + daysFromNow * 86_400_000).toISOString().slice(0, 10);
+}
+
 export function toCommitAuthor({ login, id }: PersonTestModel) {
   return { name: login, email: `${id}+${login}@users.noreply.github.com` };
 }
@@ -514,10 +518,10 @@ export class TestDriver {
     this.writeSettings({ ...this.readSettings(), guests });
   }
 
-  createGuest({ login }: { login: string }): PersonTestModel {
+  createGuest({ login, ...stay }: { login: string; lastDay?: string }): PersonTestModel {
     const person = this.createPerson({ login });
     const { guests = {} } = this.readSettings();
-    const people = [...(guests.people ?? []), { login, id: person.id }];
+    const people = [...(guests.people ?? []), { login, id: person.id, ...stay }];
     this.setGuests({ ...guests, people });
     return person;
   }
@@ -535,11 +539,11 @@ export class TestDriver {
     this.state.changeAfterRead = () => Object.assign(pull, change);
   }
 
-  addGuest({ login }: Pick<PersonTestModel, "login">): Promise<Response> {
+  addGuest({ login, lastDay }: { login: string; lastDay?: string }): Promise<Response> {
     return this.sendRequest({
       method: "POST",
       path: "/api/guests/people",
-      body: { login },
+      body: { login, lastDay },
       origin: app.site,
     });
   }

@@ -54,8 +54,8 @@ export function approvePerson(login: string) {
   return api.approvals.$post({ json: { login } });
 }
 
-export function addGuest(login: string) {
-  return api.guests.people.$post({ json: { login } });
+export function addGuest(json: { login: string; lastDay: string | undefined }) {
+  return api.guests.people.$post({ json });
 }
 
 export function removeGuest({ id }: Person) {

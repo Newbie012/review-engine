@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect } from "vitest";
 import { app } from "../fakes/github.ts";
-import { it, signInAsAdmin, type TestDriver, toCommitAuthor } from "../test-driver.ts";
+import { it, signInAsAdmin, type TestDriver, toCommitAuthor, toDay } from "../test-driver.ts";
 
-const limits = { perPull: 2, perHourEach: 4, perHour: 8 };
-const first = { perPull: 3, perHourEach: 3, perHour: 6 };
+const limits = { perPull: 2, perHourEach: 4, perHour: 8, perDay: 20 };
+const first = { perPull: 3, perHourEach: 3, perHour: 6, perDay: 10 };
 
 describe("guests in the settings", () => {
   beforeEach<{ driver: TestDriver }>(({ driver }) => driver.turnOnGuests());
@@ -38,6 +38,34 @@ describe("guests in the settings", () => {
     expect(settings.guests?.people).toEqual([{ login, id }]);
   });
 
+  it("should change the last day when someone is added again", async ({ driver }) => {
+    // ARRANGE
+    const { login, id } = driver.createGuest({ login: "gina", lastDay: "2026-01-31" });
+    const lastDay = toDay({ daysFromNow: 0 });
+
+    // ACT
+    await driver.addGuest({ login, lastDay });
+    const { settings } = await driver.readDashboard();
+
+    // ASSERT
+    expect(settings.guests?.people).toEqual([{ login, id, lastDay }]);
+  });
+
+  it.for([toDay({ daysFromNow: -1 }), "2027-02-30", "31.03.2027", ""])(
+    "should refuse %j as the last day",
+    async (lastDay, { driver }) => {
+      // ARRANGE
+      const { login } = driver.createPerson({ login: "gina" });
+
+      // ACT
+      const { status } = await driver.addGuest({ login, lastDay });
+
+      // ASSERT
+      expect(status).toBe(400);
+      expect(driver.listCommits()).toEqual([]);
+    },
+  );
+
   it("should remove a guest", async ({ driver }) => {
     // ARRANGE
     const gina = driver.createGuest({ login: "gina" });
@@ -65,17 +93,20 @@ describe("guests in the settings", () => {
     expect(settings.guests).toEqual({ ...limits, people: [{ login, id }] });
   });
 
-  it.for([{}, { ...limits, perPull: 0 }, { ...limits, perHour: 101 }, { ...limits, perHour: 1.5 }])(
-    "should refuse %j as limits",
-    async (wrong, { driver }) => {
-      // ACT
-      const { status } = await driver.saveGuestLimits(wrong);
+  it.for([
+    {},
+    { ...limits, perPull: 0 },
+    { ...limits, perHour: 101 },
+    { ...limits, perHour: 1.5 },
+    { ...limits, perDay: 0 },
+  ])("should refuse %j as limits", async (wrong, { driver }) => {
+    // ACT
+    const { status } = await driver.saveGuestLimits(wrong);
 
-      // ASSERT
-      expect(status).toBe(400);
-      expect(driver.listCommits()).toEqual([]);
-    },
-  );
+    // ASSERT
+    expect(status).toBe(400);
+    expect(driver.listCommits()).toEqual([]);
+  });
 
   it("should not have someone who has an approval", async ({ driver }) => {
     // ARRANGE

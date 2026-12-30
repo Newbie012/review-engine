@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { type Octokit, RequestError } from "octokit";
 import { hasFeature } from "../settings/features.ts";
-import { findGuests, readGuestLimits } from "../settings/guests.ts";
+import { findGuests, isDay, isOver, readGuestLimits } from "../settings/guests.ts";
 import { isAllowedIn } from "../settings/people.ts";
 import { type Action, isRole } from "../settings/roles.ts";
 import { type Person, readChanges } from "../settings/settings.ts";
@@ -24,6 +24,10 @@ const NOT_A_LOGIN = "This isn't a GitHub username.";
 const checkPerson = checkBody(readLogin, NOT_A_LOGIN);
 const checkLogin = validator("param", (value) => readLogin(value) ?? refuse(NOT_A_LOGIN));
 
+const checkGuest = checkBody(
+  readGuest,
+  "This isn't a GitHub username with a last day that's still to come.",
+);
 const checkGuestLimits = checkBody(readGuestLimits, "One of these limits makes no sense.");
 
 export type Api = typeof api;
@@ -90,16 +94,17 @@ export const api = new Hono<AppEnv>()
   .use("/guests/*", async (c, next) => {
     return hasFeature(c.get("appInfo"), "guests") ? next() : c.notFound();
   })
-  .post("/guests/people", checkPerson, async (c) => {
+  .post("/guests/people", checkGuest, async (c) => {
     const { person, home, github } = openShared(c, "approve people");
-    const guest = await findUser(github, c.req.valid("json").login);
+    const { login, lastDay } = c.req.valid("json");
+    const guest = await findUser(github, login);
     const { appInfo, settings } = c.get("insider");
 
     if (isAllowedIn(guest, { appInfo, settings })) {
       return refuse(`${guest.login} is under People already, so they can't be a guest too.`);
     }
 
-    await home.addGuest(guest, person);
+    await home.addGuest({ ...guest, lastDay }, person);
     return c.json({}, 201);
   })
   .delete("/guests/people/:id", async (c) => {
@@ -178,6 +183,13 @@ function checkBody<T>(read: (value: unknown) => T | null, message: string) {
 function readLogin(value: unknown): { login: string } | null {
   const { login } = Object(value);
   return typeof login === "string" && /^[\w-]+$/.test(login) ? { login } : null;
+}
+
+function readGuest(value: unknown): { login: string; lastDay?: string | undefined } | null {
+  const person = readLogin(value);
+  const { lastDay } = Object(value);
+  const isValid = lastDay === undefined || (isDay(lastDay) && !isOver({ lastDay }));
+  return person !== null && isValid ? { ...person, lastDay } : null;
 }
 
 function readRoleChange(value: unknown): RoleChange | null {

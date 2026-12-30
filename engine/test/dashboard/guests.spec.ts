@@ -1,5 +1,5 @@
 import { describe, expect } from "vitest";
-import { it } from "../test-driver.ts";
+import { it, toDay } from "../test-driver.ts";
 
 describe("guests on the settings page", () => {
   it("should add and remove a guest", async ({ driver }) => {
@@ -15,8 +15,44 @@ describe("guests on the settings page", () => {
     await driver.pressOnPage("Remove the guest gina");
 
     // ASSERT
-    expect(added).toEqual(["gina"]);
+    expect(added).toEqual([expect.stringMatching(/^gina ?Until \w+ \d+, \d{4}$/)]);
     expect(driver.listPageItems()).toEqual([]);
+  });
+
+  it("should suggest 90 days, and take another last day", async ({ driver }) => {
+    // ARRANGE
+    driver.turnOnGuests();
+    driver.createPerson({ login: "gina" });
+    driver.createPerson({ login: "otto" });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a guest", text: "gina" });
+    await driver.pressOnPage("Add guest");
+    await driver.writeOnPage({ label: "Last day", text: "2099-01-31" });
+    await driver.writeOnPage({ label: "Add a guest", text: "otto" });
+    await driver.pressOnPage("Add guest");
+    const { settings } = await driver.readDashboard();
+
+    // ASSERT
+    expect(settings.guests?.people).toMatchObject([
+      { login: "gina", lastDay: toDay({ daysFromNow: 90 }) },
+      { login: "otto", lastDay: "2099-01-31" },
+    ]);
+  });
+
+  it("should say who has no last day, and whose is over", async ({ driver }) => {
+    // ARRANGE
+    driver.turnOnGuests();
+    driver.createGuest({ login: "gina" });
+    driver.createGuest({ login: "otto", lastDay: "2026-01-31" });
+
+    // ACT
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ASSERT
+    expect(driver.readPage()).toMatch(/gina ?No last day/);
+    expect(driver.readPage()).toMatch(/otto ?Ended Jan 31, 2026/);
   });
 
   it("should say why someone can't be a guest", async ({ driver }) => {
@@ -64,6 +100,7 @@ describe("guests on the settings page", () => {
       "Reviews of one PR",
       "Reviews in an hour, for one guest",
       "Reviews in an hour, for all guests",
+      "Reviews in a day, for all guests",
     ]);
 
     expect(driver.listPageLocks()).toEqual(["Add guest", "Save limits"]);

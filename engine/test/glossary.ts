@@ -269,10 +269,11 @@ export interface SettingsFileTestModel {
 }
 
 export interface GuestsTestModel {
-  people: { login: string; id: number }[];
+  people: { login: string; id: number; lastDay?: string }[];
   perPull: number;
   perHourEach: number;
   perHour: number;
+  perDay: number;
 }
 
 export interface GuestReviewTestModel extends PullNameTestModel {

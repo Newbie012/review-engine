@@ -2,7 +2,7 @@ import { beforeEach, describe, expect } from "vitest";
 import { createServer } from "../../src/server/server.ts";
 import { appInfo } from "../fakes/github.ts";
 import type { PersonTestModel, PullTestModel } from "../glossary.ts";
-import { it, signInAsAdmin, type TestDriver } from "../test-driver.ts";
+import { it, signInAsAdmin, type TestDriver, toDay } from "../test-driver.ts";
 
 const repository = "acme/shop";
 
@@ -219,6 +219,7 @@ describe("PR of a guest", () => {
       isStarted: true,
     },
     { name: "all guests", limits: { perHour: 1 }, number: 8, isSameGuest: false, isStarted: false },
+    { name: "a day", limits: { perDay: 1 }, number: 8, isSameGuest: false, isStarted: false },
   ])(
     "should count the limit of $name",
     async ({ limits, number, isSameGuest, isStarted }, { driver }) => {
@@ -242,6 +243,7 @@ describe("PR of a guest", () => {
     { most: 3, name: "of one PR", saved: { number: 7, minutesAgo: 61 }, isSameGuest: true },
     { most: 3, name: "for one guest", saved: { number: 8, minutesAgo: 59 }, isSameGuest: true },
     { most: 6, name: "for all guests", saved: { number: 8, minutesAgo: 59 }, isSameGuest: false },
+    { most: 10, name: "in a day", saved: { number: 8, minutesAgo: 23 * 60 }, isSameGuest: true },
   ])(
     "should start at most $most reviews $name at first",
     async ({ most, saved, isSameGuest }, { driver }) => {
@@ -276,6 +278,35 @@ describe("PR of a guest", () => {
 
     // ASSERT
     expect(driver.listRuns()).toMatchObject([{ pull: { number: 8 } }]);
+  });
+
+  it("should count again after a day", async ({ driver }) => {
+    // ARRANGE
+    driver.setGuests({ perDay: 1 });
+    const author = driver.createGuest({ login: "gina" });
+    driver.createGuestReviews([{ repository, number: 8, guest: author.id, minutesAgo: 25 * 60 }]);
+
+    // ACT
+    await openPull(driver, author, {});
+
+    // ASSERT
+    expect(driver.listRuns()).toHaveLength(1);
+  });
+
+  it.for([
+    { lastDay: toDay({ daysFromNow: 1 }), runs: 1 },
+    { lastDay: toDay({ daysFromNow: 0 }), runs: 1 },
+    { lastDay: toDay({ daysFromNow: -1 }), runs: 0 },
+    { lastDay: "soon", runs: 0 },
+  ])("should start $runs runs when the last day is $lastDay", async (example, { driver }) => {
+    // ARRANGE
+    const author = driver.createGuest({ login: "gina", lastDay: example.lastDay });
+
+    // ACT
+    await openPull(driver, author, {});
+
+    // ASSERT
+    expect(driver.listRuns()).toHaveLength(example.runs);
   });
 
   it("should keep to the limit when many open at the same moment", async ({ driver }) => {
