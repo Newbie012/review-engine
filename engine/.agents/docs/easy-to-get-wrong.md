@@ -78,6 +78,7 @@ These look like mistakes, but are on purpose:
 - `listAllPulls` in `dashboard/lib/pulls.ts` feeds the PR page, the overview, the PR sheet and the search. Try a change in all four.
 - The dashboard loads all runs, so code that goes through them for each row or name is slow, above all in the search. It should run once per load. A repository can be in only one of `repositories`, `runs` and `activeRuns`.
 - The browser keeps the last dashboard and shows it while the new one loads, so what a page reads can be days old (`isOld`). A page where people change something has to wait for the new one, or saving brings old values back. Try each change to it signed out, as another person, and with a server that fails.
+- The server starts to read the dashboard's data before it knows if the person can come in, to save time. Try each change to `Insider.readDashboard` with someone whose approval was taken away.
 
 ## Tests and words
 

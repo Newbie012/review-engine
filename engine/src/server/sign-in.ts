@@ -5,7 +5,8 @@ import type { App } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import type { Person } from "../settings/settings.ts";
 import type { Env } from "./env.ts";
-import { Insider } from "./insider.ts";
+import type { DashboardData } from "./dashboard-data.ts";
+import { Insider, type Visit } from "./insider.ts";
 
 const ALGORITHM = "HS256";
 const TEN_MINUTES = 10 * 60;
@@ -39,7 +40,12 @@ export const requireInsider: MiddlewareHandler<AppEnv> = async (c, next) => {
 
 export async function findInsider(c: Context<AppEnv>): Promise<Insider | null> {
   const person = await findPerson(c);
-  return person === null ? null : checkApproval(c, person);
+  return person === null ? null : visit(c, person, Insider.find);
+}
+
+export async function readDashboard(c: Context<AppEnv>): Promise<DashboardData | null> {
+  const person = await findPerson(c);
+  return person === null ? null : visit(c, person, Insider.readDashboard);
 }
 
 export async function findPerson(c: Context<AppEnv>): Promise<Person | null> {
@@ -47,18 +53,22 @@ export async function findPerson(c: Context<AppEnv>): Promise<Person | null> {
   return session === null ? null : { login: session.login, id: session.id };
 }
 
-async function checkApproval(c: Context<AppEnv>, person: Person): Promise<Insider | null> {
+async function visit<T>(
+  c: Context<AppEnv>,
+  person: Person,
+  open: (visit: Visit) => Promise<T | null>,
+): Promise<T | null> {
   c.set("person", person);
 
-  const insider = await Insider.find({
+  const opened = await open({
     app: c.get("app"),
     internalApp: c.get("internalApp"),
     appInfo: c.get("appInfo"),
     person,
   });
 
-  c.set("isRefused", insider === null);
-  return insider;
+  c.set("isRefused", opened === null);
+  return opened;
 }
 
 export async function startSignIn(c: Context<AppEnv>, path: string): Promise<Response> {
@@ -91,7 +101,7 @@ export async function finishSignIn(c: Context<AppEnv>): Promise<Response> {
   deleteCookie(c, "sign-in", { prefix: "host", secure: true });
 
   const person = { login: data.login, id: Number(data.id) };
-  const insider = await checkApproval(c, person);
+  const insider = await visit(c, person, Insider.find);
 
   if (insider === null) {
     return c.text("Only people that an admin approved can come in.", 403);

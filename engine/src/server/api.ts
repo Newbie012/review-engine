@@ -7,7 +7,7 @@ import { type Person, readChanges } from "../settings/settings.ts";
 import type { Memory } from "./dashboard-data.ts";
 import type { RoleChange } from "./home-repository.ts";
 import { isPrepared } from "./is-prepared.ts";
-import { type AppEnv, findInsider, findPerson } from "./sign-in.ts";
+import { type AppEnv, findInsider, findPerson, readDashboard } from "./sign-in.ts";
 
 const REPOSITORY = "/repositories/:owner/:name";
 
@@ -29,17 +29,11 @@ export const api = new Hono<AppEnv>()
     const person = await findPerson(c);
     return c.json({ name, pictures, logo, look, remembersPeople, login: person?.login });
   })
+  .get("/dashboard", async (c) => c.json((await readDashboard(c)) ?? refuseSignedOut()))
   .use(async (c, next) => {
-    const insider = await findInsider(c);
-
-    if (insider === null) {
-      return c.json({ message: "You are signed out. Sign in again in another tab." }, 401);
-    }
-
-    c.set("insider", insider);
+    c.set("insider", (await findInsider(c)) ?? refuseSignedOut());
     await next();
   })
-  .get("/dashboard", async (c) => c.json(await c.get("insider").readDashboard()))
   .put("/me", checkOptIn, async (c) => {
     await c.get("insider").saveOptIn(c.req.valid("json").isOptedIn);
     return c.json({});
@@ -175,6 +169,10 @@ function readMemory(value: unknown): Memory | null {
 
 function refuse(message: string): never {
   throw new HTTPException(400, { message });
+}
+
+function refuseSignedOut(): never {
+  throw new HTTPException(401, { message: "You are signed out. Sign in again in another tab." });
 }
 
 async function findUser(github: Octokit, username: string): Promise<Person> {
