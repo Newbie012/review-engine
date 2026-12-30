@@ -6,6 +6,7 @@ import { EventPoller } from "../src/server/event-poller.ts";
 import { type AppSecrets, openApps } from "../src/server/open-app.ts";
 import { createServer } from "../src/server/server.ts";
 import type { AppInfo } from "../src/settings/app-info.ts";
+import { hasSplitApps } from "../src/settings/split-apps.ts";
 import {
   generatePersonTestModel,
   generateRepositoryTestModel,
@@ -619,7 +620,7 @@ export class TestDriver {
   async restartServer() {
     const { appInfo } = this;
     const secrets = await this.readServerSecrets();
-    this.poller = new EventPoller({ ...openApps(secrets, appInfo), appInfo });
+    this.poller = new EventPoller({ ...openApps(secrets, hasSplitApps(appInfo)), appInfo });
   }
 
   async pollEvents(): Promise<number> {
@@ -933,6 +934,10 @@ export class TestDriver {
   addInternalApp() {
     this.state.internalAppId = INTERNAL_APP_ID;
     this.updateAppInfo({ apps: "split" });
+  }
+
+  writeApps(apps: string) {
+    this.state.homeFiles.set("app.json", JSON.stringify({ ...this.appInfo, apps }));
   }
 
   addAccounts(accounts: string[] | undefined) {

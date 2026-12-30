@@ -58,6 +58,19 @@ describe("start of a review", () => {
     expect(outputs).toMatchObject({ "code-access": "read" });
   });
 
+  it("should not say that it is reviewing with an unknown choice of apps", async ({ driver }) => {
+    // ARRANGE
+    driver.writeApps("splitt");
+    const pull = driver.createPull({ labeledBy: driver.admin });
+
+    // ACT
+    const { isStarted } = await driver.startRun({ trigger: "review", pull });
+
+    // ASSERT
+    expect(isStarted).toBe(false);
+    expect(driver.findStatus({ pull })).toBeUndefined();
+  });
+
   it("should draw the words of a running review next to the ring", async ({ driver }) => {
     // ARRANGE
     driver.setLook("rings");

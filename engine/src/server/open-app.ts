@@ -1,6 +1,4 @@
 import { App, Octokit } from "octokit";
-import type { AppInfo } from "../settings/app-info.ts";
-import { hasSplitApps } from "../settings/split-apps.ts";
 import type { Env } from "./env.ts";
 
 const GitHub = Octokit.defaults({ throttle: { enabled: false } });
@@ -9,7 +7,7 @@ export type AppSecrets = Omit<Env, "ASSETS">;
 
 export type Apps = { app: App; internalApp: App };
 
-export function openApps(secrets: AppSecrets, appInfo: AppInfo): Apps {
+export function openApps(secrets: AppSecrets, isSplit: boolean): Apps {
   const app = new App({
     Octokit: GitHub,
     appId: secrets.APP_ID,
@@ -18,7 +16,7 @@ export function openApps(secrets: AppSecrets, appInfo: AppInfo): Apps {
     oauth: { clientId: secrets.APP_CLIENT_ID, clientSecret: secrets.APP_CLIENT_SECRET },
   });
 
-  return { app, internalApp: hasSplitApps(appInfo) ? openInternalApp(secrets) : app };
+  return { app, internalApp: isSplit ? openInternalApp(secrets) : app };
 }
 
 function openInternalApp({ INTERNAL_APP_ID, INTERNAL_APP_PRIVATE_KEY }: AppSecrets): App {

@@ -1,5 +1,6 @@
 import { describe, expect } from "vitest";
-import { app } from "../fakes/github.ts";
+import { createServer } from "../../src/server/server.ts";
+import { app, appInfo } from "../fakes/github.ts";
 import { it, toCommitAuthor } from "../test-driver.ts";
 
 describe("an internal app", () => {
@@ -72,5 +73,13 @@ describe("an internal app", () => {
     // ASSERT
     expect(driver.listLabels({ pull })).toEqual([app.name]);
     expect(driver.listComments({ pull })).toMatchObject([{ reactions: ["eyes"] }]);
+  });
+
+  it("should not start with an unknown choice of apps", () => {
+    // ACT
+    const start = () => createServer({ ...appInfo, apps: "splitt" });
+
+    // ASSERT
+    expect(start).toThrow('"apps" in app.json is "splitt". Write "single" or "split".');
   });
 });

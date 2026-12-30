@@ -25,7 +25,8 @@ const FOREVER = "public, max-age=31536000, immutable";
 const TIME_TO_FINISH = 3000;
 
 const appInfo: AppInfo = JSON.parse(readFileSync(APP_INFO, "utf8"));
-const needed = hasSplitApps(appInfo) ? [...SECRETS, ...INTERNAL_SECRETS] : SECRETS;
+const isSplit = hasSplitApps(appInfo);
+const needed = isSplit ? [...SECRETS, ...INTERNAL_SECRETS] : SECRETS;
 const missing = needed.filter((name) => !process.env[name]);
 
 if (missing.length > 0) {
@@ -63,7 +64,7 @@ const secrets: AppSecrets = {
 
 const poller =
   findEventSource(appInfo) === "polling"
-    ? new EventPoller({ ...openApps(secrets, appInfo), appInfo })
+    ? new EventPoller({ ...openApps(secrets, isSplit), appInfo })
     : undefined;
 
 const listening = serve(

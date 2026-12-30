@@ -12,7 +12,7 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
 
 ## `app.json`
 
-- `repository`: this repository, where the reviewer runs.
+- `repository`: the home, where the reviewer runs.
 - `name`: the app's name, in lowercase and without spaces. It is also the tag, the label that starts a review, and the name of the status on a commit. Anyone may be able to see it, so choose one that gives nothing away.
 - `site`: the public address of the server, for the dashboard and the buttons.
 - `admins`: who can do everything, in every repository.
@@ -84,11 +84,11 @@ Cloudflare keeps the secrets, so delete `secrets.env` after that. Later deploys 
 
 ## Two apps
 
-The server starts runs and saves settings in this repository, so its app needs write access to the code and the actions here. With one app, it has that access in every repository. To keep it here, create both apps by hand, and give the first one less:
+The server starts runs and saves settings in the home, so its app needs write access to the code and the actions there. With one app, it has that access in every repository. To keep it in the home, create both apps by hand, and give the first one less:
 
 1. The first app follows [the steps above](#create-the-app-by-hand), but it can only read contents, and has no access to actions.
 2. The second app is the internal one. It can read and write actions and contents. It needs no webhook, no events and no callback URL.
-3. Install the second app only on this repository.
+3. Install the second app only on the home.
 4. Give the server the ID and the key of the second app too, as `INTERNAL_APP_ID` and `INTERNAL_APP_PRIVATE_KEY`. The workflow doesn't need them. Put the ID in `secrets.env`, and then the key from the second app's `internal-key.pem`, on one line:
 
    ```sh
