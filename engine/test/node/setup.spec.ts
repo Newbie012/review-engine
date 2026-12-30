@@ -79,9 +79,9 @@ describe("setup", () => {
 
     // ASSERT
     expect(ghCalls).toEqual([
-      { command: `variable set APP_CLIENT_ID -R ${app.home} --body client`, input: "" },
+      { command: `variable set APP_CLIENT_ID -R ${app.repository} --body client`, input: "" },
       {
-        command: `secret set APP_PRIVATE_KEY -R ${app.home}`,
+        command: `secret set APP_PRIVATE_KEY -R ${app.repository}`,
         input: secrets.APP_PRIVATE_KEY?.replaceAll("\\n", "\n"),
       },
     ]);
@@ -169,7 +169,7 @@ describe("setup", () => {
 
   it("should create no app when the home has one of its own", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     await driver.startSetup({ isSignedIn: true });
 
     // ACT

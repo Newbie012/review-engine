@@ -16,7 +16,7 @@ import {
 } from "../glossary.ts";
 
 export const appInfo = {
-  home: "acme/reviews",
+  repository: "acme/reviews",
   name: "review-owl",
   site: "https://owl.acme.test",
   admins: ["olivia"],
@@ -109,7 +109,7 @@ export class GitHubState {
   personOnGitHub: PersonTestModel | undefined;
   isStuck = false;
   readonly suspendedAccounts: string[] = [];
-  homeAppId: string | undefined;
+  internalAppId: string | undefined;
   readonly closedFiles: string[] = [];
   engineAddress: string | null = null;
   stuckRequests = 0;
@@ -127,7 +127,9 @@ export class GitHubState {
   }
 
   listAccounts(): string[] {
-    return [...new Set([app.home, ...this.repositories.map(({ name }) => name)].map(toOwner))];
+    return [
+      ...new Set([app.repository, ...this.repositories.map(({ name }) => name)].map(toOwner)),
+    ];
   }
 
   findSuspension(account: string): string | null {
@@ -140,7 +142,7 @@ export class GitHubState {
 
   isHiddenFrom(c: Context, repository: string): boolean {
     const [, id] = /installation-(\d+)$/.exec(c.req.header("authorization") ?? "") ?? [];
-    const isHomeOfItsOwnApp = this.homeAppId !== undefined && repository === app.home;
+    const isHomeOfItsOwnApp = this.internalAppId !== undefined && repository === app.repository;
 
     const installation = isHomeOfItsOwnApp
       ? HOME_INSTALLATION
@@ -246,12 +248,12 @@ function addAccountRoutes(github: Hono, state: GitHubState) {
   });
 
   github.get(`${REPOSITORY}/installation`, (c) => {
-    if (state.homeAppId === undefined) {
+    if (state.internalAppId === undefined) {
       return c.json({ id: state.findInstallation(c.req.param("owner")) });
     }
 
-    const isHomeApp = readAppId(c) === state.homeAppId;
-    return isHomeApp ? c.json({ id: HOME_INSTALLATION }) : toNotFound(c);
+    const isInternalApp = readAppId(c) === state.internalAppId;
+    return isInternalApp ? c.json({ id: HOME_INSTALLATION }) : toNotFound(c);
   });
 
   github.get(`${REPOSITORY}/collaborators/:login/permission`, (c) => {
@@ -314,7 +316,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
         : c.json({ data: { repository: readCollaborators(state, variables) } });
     }
 
-    if (state.isHiddenFrom(c, app.home)) {
+    if (state.isHiddenFrom(c, app.repository)) {
       return toNotFound(c);
     }
 
@@ -322,7 +324,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
       return c.json({ data: hideComment(state, query) });
     }
 
-    if (query.includes("resolveReviewThread") && state.homeAppId === undefined) {
+    if (query.includes("resolveReviewThread") && state.internalAppId === undefined) {
       return c.json({ data: resolveThread(state, query) });
     }
 
@@ -338,7 +340,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
       return c.json({ message: "Resource not accessible by integration" }, 403);
     }
 
-    if (toName(c) !== app.home) {
+    if (toName(c) !== app.repository) {
       const text = state.repositories.find(({ name }) => name === toName(c))?.files[path];
       return text === undefined ? toNotFound(c) : c.json({ content: encode(text) });
     }
@@ -348,7 +350,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
   });
 
   github.put(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
-    if (toName(c) !== app.home) {
+    if (toName(c) !== app.repository) {
       return toNotFound(c);
     }
 
@@ -373,7 +375,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
   github.post(`${REPOSITORY}/actions/workflows/review.yml/dispatches`, async (c) => {
     const { ref, inputs } = await c.req.json<Dispatch>();
 
-    if (toName(c) !== app.home || ref !== "main") {
+    if (toName(c) !== app.repository || ref !== "main") {
       return c.json({ message: `No workflow for ${ref}` }, 422);
     }
 
@@ -382,7 +384,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
     }
 
     const id = state.createId();
-    const address = `https://github.com/${app.home}/actions/runs/${id}`;
+    const address = `https://github.com/${app.repository}/actions/runs/${id}`;
     state.runTimes.set(address, new Date().toISOString());
 
     state.runs.push({

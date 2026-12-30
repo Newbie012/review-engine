@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { type Action, can, type Role } from "../settings/roles.ts";
+import { hasSplitApps } from "../settings/split-apps.ts";
 import { readRequiredEnv, writeOutput } from "./actions.ts";
 import { appInfo } from "./app-info.ts";
 import { GitHubRepository } from "./github.ts";
@@ -18,6 +19,7 @@ const MEMORY_ACTIONS: Record<string, Action> = {
   contributor: "change the shared memory",
 };
 
+const codeAccess = hasSplitApps(appInfo) ? "read" : "write";
 const repository = new GitHubRepository(readRequiredEnv("REPOSITORY"));
 const pull = new PullRequest(repository, readRequiredEnv("PR_NUMBER"));
 
@@ -36,7 +38,7 @@ writeOutput("author", author);
 writeOutput("opened-at", openedAt);
 writeOutput("is-fork", String(isFork));
 writeOutput("tone", settings.tone);
-writeOutput("code-access", appInfo.hasHomeApp === true ? "read" : "write");
+writeOutput("code-access", codeAccess);
 writeOutput("read-at", new Date().toISOString().replace(/\.\d+/, ""));
 
 const participants = ["review", "reply", "learn"].includes(mode) ? findParticipants() : [];

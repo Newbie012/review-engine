@@ -46,9 +46,9 @@ describe("start of a review", () => {
     expect(outputs).toMatchObject({ "code-access": "write" });
   });
 
-  it("should only read the code when the home has its own app", async ({ driver }) => {
+  it("should only read the code with two apps", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     const pull = driver.createPull({ labeledBy: driver.admin });
 
     // ACT
@@ -56,6 +56,19 @@ describe("start of a review", () => {
 
     // ASSERT
     expect(outputs).toMatchObject({ "code-access": "read" });
+  });
+
+  it("should not say that it is reviewing with an unknown choice of apps", async ({ driver }) => {
+    // ARRANGE
+    driver.writeApps("splitt");
+    const pull = driver.createPull({ labeledBy: driver.admin });
+
+    // ACT
+    const { isStarted } = await driver.startRun({ trigger: "review", pull });
+
+    // ASSERT
+    expect(isStarted).toBe(false);
+    expect(driver.findStatus({ pull })).toBeUndefined();
   });
 
   it("should draw the words of a running review next to the ring", async ({ driver }) => {

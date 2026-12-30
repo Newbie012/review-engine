@@ -1,11 +1,12 @@
 import { describe, expect } from "vitest";
-import { app } from "../fakes/github.ts";
+import { createServer } from "../../src/server/server.ts";
+import { app, appInfo } from "../fakes/github.ts";
 import { it, toCommitAuthor } from "../test-driver.ts";
 
-describe("a second app for the home", () => {
+describe("an internal app", () => {
   it("should start a review in the home, which the first app can't open", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     const pull = driver.createPull();
 
     // ACT
@@ -19,7 +20,7 @@ describe("a second app for the home", () => {
 
   it("should start a review in the home with polling", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     driver.usePolling({ minutesAgo: 1 });
     const pull = driver.createPull();
     await driver.addLabel({ pull, by: driver.admin });
@@ -35,7 +36,7 @@ describe("a second app for the home", () => {
 
   it("should save settings in the home", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     await driver.signIn({ person: driver.admin });
     const changes = { reviewEveryPull: true };
 
@@ -49,7 +50,7 @@ describe("a second app for the home", () => {
 
   it("should still show the repositories of the first app", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     const pull = driver.createPull();
     await driver.signIn({ person: driver.admin });
 
@@ -63,7 +64,7 @@ describe("a second app for the home", () => {
 
   it("should answer comments as the first app", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
     const pull = driver.createPull();
 
     // ACT
@@ -72,5 +73,13 @@ describe("a second app for the home", () => {
     // ASSERT
     expect(driver.listLabels({ pull })).toEqual([app.name]);
     expect(driver.listComments({ pull })).toMatchObject([{ reactions: ["eyes"] }]);
+  });
+
+  it("should not start with an unknown choice of apps", () => {
+    // ACT
+    const start = () => createServer({ ...appInfo, apps: "splitt" });
+
+    // ASSERT
+    expect(start).toThrow('"apps" in app.json is "splitt". Write "single" or "split".');
   });
 });

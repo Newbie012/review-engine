@@ -16,7 +16,7 @@ type ReceivedEvent = Apps & {
 };
 
 export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
-  const { app, homeApp, appInfo, name: eventName, event, since } = received;
+  const { app, internalApp, appInfo, name: eventName, event, since } = received;
   const trigger = findTrigger({
     name: eventName,
     event,
@@ -43,7 +43,7 @@ export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
     }
   }
 
-  const home = await HomeRepository.open(homeApp, appInfo);
+  const home = await HomeRepository.open(internalApp, appInfo);
 
   const canStart = await isAllowed({
     github,

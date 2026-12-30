@@ -7,6 +7,6 @@ export type Env = {
   WEBHOOK_SECRET: string;
   APP_CLIENT_ID: string;
   APP_CLIENT_SECRET: string;
-  HOME_APP_ID?: string;
-  HOME_APP_PRIVATE_KEY?: string;
+  INTERNAL_APP_ID?: string;
+  INTERNAL_APP_PRIVATE_KEY?: string;
 };

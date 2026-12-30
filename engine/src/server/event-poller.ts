@@ -18,7 +18,7 @@ type Poller = Apps & { appInfo: AppInfo };
 
 export class EventPoller {
   private readonly app: App;
-  private readonly homeApp: App;
+  private readonly internalApp: App;
   private readonly appInfo: AppInfo;
   private readonly handled = new Map<string, number>();
   private readonly failures = new Map<string, number>();
@@ -26,9 +26,9 @@ export class EventPoller {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private isStopped = false;
 
-  constructor({ app, homeApp, appInfo }: Poller) {
+  constructor({ app, internalApp, appInfo }: Poller) {
     this.app = app;
-    this.homeApp = homeApp;
+    this.internalApp = internalApp;
     this.appInfo = appInfo;
   }
 
@@ -103,8 +103,8 @@ export class EventPoller {
           request: { retries: 0 },
         });
 
-        const { app, homeApp, appInfo } = this;
-        await handleEvent({ app, homeApp, appInfo, name, event: data.request.payload, since });
+        const { app, internalApp, appInfo } = this;
+        await handleEvent({ app, internalApp, appInfo, name, event: data.request.payload, since });
       }
     } catch (error) {
       const failures = (this.failures.get(id) ?? 0) + 1;

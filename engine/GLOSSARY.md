@@ -25,8 +25,8 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | **Reviewer**        | This app, whatever its name is.                                                                                                        | bot, assistant  |
 | **Other reviewer**  | Any other app that comments on PRs.                                                                                                    |                 |
-| **Home repository** | Where the reviewer runs and keeps its settings, memory and metrics. `home` in `app.json`.                                              |                 |
-| **Home app**        | An app of its own for the home, so that the other app can't change code.                                                               |                 |
+| **Home repository** | Where the reviewer runs and keeps its settings, memory and metrics. `repository` in `app.json`.                                        |                 |
+| **Internal app**    | A second app, only for the home, so that the first one can't change code.                                                              |                 |
 | **Accounts**        | The organizations and people on GitHub whose repositories it works in: the owner of the home repository, and `accounts` in `app.json`. | customers       |
 | **Engine**          | What is the same for every organization: `engine/` and the workflows.                                                                  | core            |
 | **Version**         | The engine at one commit.                                                                                                              | release         |
@@ -75,16 +75,16 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 
 ## Findings
 
-| Word         | Meaning                                                                                                   | Don't say           |
-| ------------ | --------------------------------------------------------------------------------------------------------- | ------------------- |
-| **Finding**  | One problem that a review reports.                                                                        | issue, comment, bug |
-| **Severity** | **Major**, **moderate** or **nitpick**.                                                                   | priority, level     |
-| **Badge**    | The picture with the severity above a finding.                                                            | tag, pill           |
-| **Proof**    | How the reviewer showed that a finding is real.                                                           | evidence            |
-| **Fixed**    | The author changed the code.                                                                              | closed              |
-| **Declined** | A person said no to the finding.                                                                          | dismissed, ignored  |
-| **Missed**   | A real problem that only other reviewers found.                                                           |                     |
-| **Resolved** | Fixed or declined, so its thread is closed, or its comment is hidden when the home has an app of its own. | done                |
+| Word         | Meaning                                                                                       | Don't say           |
+| ------------ | --------------------------------------------------------------------------------------------- | ------------------- |
+| **Finding**  | One problem that a review reports.                                                            | issue, comment, bug |
+| **Severity** | **Major**, **moderate** or **nitpick**.                                                       | priority, level     |
+| **Badge**    | The picture with the severity above a finding.                                                | tag, pill           |
+| **Proof**    | How the reviewer showed that a finding is real.                                               | evidence            |
+| **Fixed**    | The author changed the code.                                                                  | closed              |
+| **Declined** | A person said no to the finding.                                                              | dismissed, ignored  |
+| **Missed**   | A real problem that only other reviewers found.                                               |                     |
+| **Resolved** | Fixed or declined, so its thread is closed, or its comment is hidden when there are two apps. | done                |
 
 ## What it keeps
 

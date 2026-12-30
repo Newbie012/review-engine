@@ -6,6 +6,7 @@ import { EventPoller } from "../src/server/event-poller.ts";
 import { type AppSecrets, openApps } from "../src/server/open-app.ts";
 import { createServer } from "../src/server/server.ts";
 import type { AppInfo } from "../src/settings/app-info.ts";
+import { hasSplitApps } from "../src/settings/split-apps.ts";
 import {
   generatePersonTestModel,
   generateRepositoryTestModel,
@@ -71,7 +72,7 @@ const SECRETS = {
   APP_CLIENT_SECRET: "client-secret",
 };
 
-const HOME_APP_ID = "2";
+const INTERNAL_APP_ID = "2";
 
 type Fixtures = { driver: TestDriver };
 
@@ -144,7 +145,7 @@ type SettingsForm = { repository?: string; changes: object; origin?: string };
 
 type MemoryForm = MemoryTestModel & { version?: string };
 
-type NodeStart = { without: string[] } & Pick<AppInfo, "events">;
+type NodeStart = { without: string[] } & Pick<AppInfo, "events" | "apps">;
 
 type EventsFailure = { status: number; headers: Record<string, string> };
 
@@ -619,7 +620,7 @@ export class TestDriver {
   async restartServer() {
     const { appInfo } = this;
     const secrets = await this.readServerSecrets();
-    this.poller = new EventPoller({ ...openApps(secrets, appInfo), appInfo });
+    this.poller = new EventPoller({ ...openApps(secrets, hasSplitApps(appInfo)), appInfo });
   }
 
   async pollEvents(): Promise<number> {
@@ -930,9 +931,13 @@ export class TestDriver {
     this.state.suspendedAccounts.splice(this.state.suspendedAccounts.indexOf(account), 1);
   }
 
-  addHomeApp() {
-    this.state.homeAppId = HOME_APP_ID;
-    this.updateAppInfo({ hasHomeApp: true });
+  addInternalApp() {
+    this.state.internalAppId = INTERNAL_APP_ID;
+    this.updateAppInfo({ apps: "split" });
+  }
+
+  writeApps(apps: string) {
+    this.state.homeFiles.set("app.json", JSON.stringify({ ...this.appInfo, apps }));
   }
 
   addAccounts(accounts: string[] | undefined) {
@@ -949,9 +954,9 @@ export class TestDriver {
     return {
       ...SECRETS,
       APP_PRIVATE_KEY: await privateKey,
-      ...(this.appInfo.hasHomeApp === true && {
-        HOME_APP_ID,
-        HOME_APP_PRIVATE_KEY: await privateKey,
+      ...(this.appInfo.apps === "split" && {
+        INTERNAL_APP_ID,
+        INTERNAL_APP_PRIVATE_KEY: await privateKey,
       }),
     };
   }

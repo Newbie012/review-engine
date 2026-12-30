@@ -59,7 +59,7 @@ export class HomeRepository {
     this.name = splitName(home);
   }
 
-  static async open(app: App, { home }: AppInfo): Promise<HomeRepository> {
+  static async open(app: App, { repository: home }: AppInfo): Promise<HomeRepository> {
     const { data } = await app.octokit.rest.apps.getRepoInstallation(splitName(home));
     return new HomeRepository(await app.getInstallationOctokit(data.id), home);
   }

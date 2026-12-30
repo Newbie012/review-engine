@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
+import { hasSplitApps } from "../settings/split-apps.ts";
 import { addReviewLabel } from "./add-review-label.ts";
 import { api } from "./api.ts";
 import { findEventSource } from "./event-source.ts";
@@ -19,12 +20,13 @@ export function createServer(appInfo: AppInfo) {
     .filter((address) => address !== undefined)
     .map(toPictureSource);
 
+  const isSplit = hasSplitApps(appInfo);
   const server = new Hono<AppEnv>();
 
   server.use(async (c, next) => {
-    const { app, homeApp } = openApps(c.env, appInfo);
+    const { app, internalApp } = openApps(c.env, isSplit);
     c.set("app", app);
-    c.set("homeApp", homeApp);
+    c.set("internalApp", internalApp);
     c.set("appInfo", appInfo);
     await next();
   });
@@ -35,7 +37,7 @@ export function createServer(appInfo: AppInfo) {
     server.post("/", (c) => {
       return receiveWebhook({
         app: c.get("app"),
-        homeApp: c.get("homeApp"),
+        internalApp: c.get("internalApp"),
         appInfo,
         request: c.req.raw,
       });

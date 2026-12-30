@@ -1,5 +1,5 @@
 {
-  "home": "acme/reviewer",
+  "repository": "acme/reviewer",
   "name": "reviewer",
   "site": "https://reviewer.example.com",
   "admins": ["octocat"],

@@ -12,11 +12,11 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
 
 ## `app.json`
 
-- `home`: this repository.
+- `repository`: the home, where the reviewer runs.
 - `name`: the app's name, in lowercase and without spaces. It is also the tag, the label that starts a review, and the name of the status on a commit. Anyone may be able to see it, so choose one that gives nothing away.
 - `site`: the public address of the server, for the dashboard and the buttons.
 - `admins`: who can do everything, in every repository.
-- `accounts`: other organizations or people on GitHub whose repositories it reviews too, such as `["octocat"]`. The owner of `home` is always one. It ignores every other account. The app has to be public on GitHub for this, under Advanced in its settings, so that it can be installed there.
+- `accounts`: other organizations or people on GitHub whose repositories it reviews too, such as `["octocat"]`. The owner of `repository` is always one. It ignores every other account. The app has to be public on GitHub for this, under Advanced in its settings, so that it can be installed there.
 - `events`: how the server hears from GitHub. With `webhook`, GitHub calls the server. With [`polling`](#when-github-cant-reach-the-server), the server asks GitHub, which only works on Node. Without it, it's `webhook`.
 - `look`: write `rings` for a plain ring with the score and its words, and a plain badge for the severity. Leave it out to use pictures of your own.
 - `pictures`: the address of a folder with the pictures for comments on GitHub. With `rings`, you can leave it out.
@@ -27,7 +27,7 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
   - The address of a picture that everyone can open and that doesn't redirect.
   - The picture itself, such as `data:image/svg+xml,...`. Then it needs no address. `jq -rR -s '"data:image/svg+xml," + @uri' logo.svg` prints it.
 - `remembersPeople`: write `false` when it shouldn't learn about the PRs of single people. What it already remembers stays until an admin deletes it.
-- `hasHomeApp`: write `true` when the home has [an app of its own](#a-second-app-for-the-home).
+- `apps`: `"single"` or `"split"`. Without it, one app does everything. With `"split"`, there are [two apps](#two-apps), and the one on your code can only read it.
 
 After you change it, restart the server on Node, or run `pnpm run deploy` for Cloudflare.
 
@@ -82,20 +82,20 @@ Cloudflare keeps the secrets, so delete `secrets.env` after that. Later deploys 
 
 5. Run `pnpm run setup`. It finds the app in `secrets.env`, checks the key with GitHub, and saves what the workflow needs in the copy: the client ID as the variable `APP_CLIENT_ID`, and the private key as the secret `APP_PRIVATE_KEY`.
 
-## A second app for the home
+## Two apps
 
 The server starts runs and saves settings in the home, so its app needs write access to the code and the actions there. With one app, it has that access in every repository. To keep it in the home, create both apps by hand, and give the first one less:
 
 1. The first app follows [the steps above](#create-the-app-by-hand), but it can only read contents, and has no access to actions.
-2. The second app, for the home, can read and write actions and contents. It needs no webhook, no events and no callback URL.
+2. The second app is the internal one. It can read and write actions and contents. It needs no webhook, no events and no callback URL.
 3. Install the second app only on the home.
-4. Give the server the ID and the key of the second app too, as `HOME_APP_ID` and `HOME_APP_PRIVATE_KEY`. The workflow doesn't need them. Put the ID in `secrets.env`, and then the key from the second app's `home-key.pem`, on one line:
+4. Give the server the ID and the key of the second app too, as `INTERNAL_APP_ID` and `INTERNAL_APP_PRIVATE_KEY`. The workflow doesn't need them. Put the ID in `secrets.env`, and then the key from the second app's `internal-key.pem`, on one line:
 
    ```sh
-   openssl pkcs8 -topk8 -nocrypt -in home-key.pem | awk 'BEGIN { printf "\nHOME_APP_PRIVATE_KEY=" } { printf "%s\\n", $0 } END { print "" }' >> secrets.env
+   openssl pkcs8 -topk8 -nocrypt -in internal-key.pem | awk 'BEGIN { printf "\nINTERNAL_APP_PRIVATE_KEY=" } { printf "%s\\n", $0 } END { print "" }' >> secrets.env
    ```
 
-5. Write `"hasHomeApp": true` in `app.json`. On Cloudflare, deploy it together with the two secrets: `pnpm run deploy --secrets-file secrets.env`.
+5. Write `"apps": "split"` in `app.json`. On Cloudflare, deploy it together with the two secrets: `pnpm run deploy --secrets-file secrets.env`.
 
 GitHub only lets an app resolve a conversation when it can change code. So with two apps, the reviewer hides its comment about a fixed finding, as resolved, and the conversation stays open.
 
@@ -161,7 +161,7 @@ Always write a full commit, not a branch. The code at that commit gets the home'
 ## Move an app to another server
 
 1. **Make new secrets** in the app's settings on GitHub, because Cloudflare doesn't show the old ones again: a private key, a client secret and a webhook secret. `APP_ID` and `APP_CLIENT_ID` stay the same.
-2. **Write `secrets.env` and run `pnpm run setup`**, as in the last two steps of [creating the app by hand](#create-the-app-by-hand). Without that file, setup creates a new app, or stops when there are [two apps](#a-second-app-for-the-home). The workflow gets the new key too, so you can delete the old one on GitHub once the new server runs.
+2. **Write `secrets.env` and run `pnpm run setup`**, as in the last two steps of [creating the app by hand](#create-the-app-by-hand). Without that file, setup creates a new app, or stops when there are [two apps](#two-apps). The workflow gets the new key too, so you can delete the old one on GitHub once the new server runs.
 3. **Change `site`** in `app.json` when the address changes.
 4. **Start the new server** with that file, on Node or on Cloudflare as above.
 5. **Change the address of the webhook** and the callback URL in the app's settings.

@@ -83,9 +83,9 @@ describe("server on Node", () => {
     expect(performance.now() - askedAt).toBeLessThan(2500);
   });
 
-  it("should poll GitHub when the home has its own app", async ({ driver }) => {
+  it("should poll GitHub with two apps", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
+    driver.addInternalApp();
 
     await driver.startOnNode({ without: [], events: "polling" });
     await driver.waitForNodeOutput("GitHub was asked for /app/hook/deliveries");
@@ -122,6 +122,17 @@ describe("server on Node", () => {
     expect(output).toContain('"events" in app.json is "poling". Write "webhook" or "polling".');
   });
 
+  it("should not start with a choice of apps that it doesn't know", async ({ driver }) => {
+    // ARRANGE
+    await driver.startOnNode({ without: [], apps: "splitt" });
+
+    // ACT
+    const output = await driver.readNodeOutput();
+
+    // ASSERT
+    expect(output).toContain('"apps" in app.json is "splitt". Write "single" or "split".');
+  });
+
   it("should say which secrets are missing", async ({ driver }) => {
     // ARRANGE
     await driver.startOnNode({ without: ["WEBHOOK_SECRET", "APP_CLIENT_ID"] });
@@ -133,15 +144,15 @@ describe("server on Node", () => {
     expect(output).toContain("Set these first: WEBHOOK_SECRET, APP_CLIENT_ID.");
   });
 
-  it("should ask for the secrets of the home's own app when it has one", async ({ driver }) => {
+  it("should ask for the secrets of both apps when there are two", async ({ driver }) => {
     // ARRANGE
-    driver.addHomeApp();
-    await driver.startOnNode({ without: ["HOME_APP_ID", "HOME_APP_PRIVATE_KEY"] });
+    driver.addInternalApp();
+    await driver.startOnNode({ without: ["INTERNAL_APP_ID", "INTERNAL_APP_PRIVATE_KEY"] });
 
     // ACT
     const output = await driver.readNodeOutput();
 
     // ASSERT
-    expect(output).toContain("Set these first: HOME_APP_ID, HOME_APP_PRIVATE_KEY.");
+    expect(output).toContain("Set these first: INTERNAL_APP_ID, INTERNAL_APP_PRIVATE_KEY.");
   });
 });
