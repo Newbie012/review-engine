@@ -17,7 +17,6 @@ type ChoiceProps<T> = {
 export function Choice<T extends string | number | null>(props: ChoiceProps<T>) {
   const { label, value, shown, options, icon: ChoiceIcon, onChange } = props;
   const { isLocked = false, isSaving = false } = props;
-  const hasNotes = options.some(({ note }) => note !== undefined);
 
   return (
     <Select.Root
@@ -52,13 +51,15 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                   key={option.value}
                   value={option.value}
                   className={cn(
-                    "flex cursor-pointer items-center gap-6 rounded-lg px-3 py-2 outline-none select-none data-highlighted:bg-foreground/8",
-                    !hasNotes && "justify-between",
+                    "grid cursor-pointer grid-cols-[0.875rem_1fr_auto] items-center gap-x-2.5 rounded-lg py-2 pr-3 pl-2.5 outline-none select-none data-highlighted:bg-foreground/8",
                     option.isApart &&
-                      "relative mt-3 before:absolute before:inset-x-3 before:-top-1.5 before:border-t before:border-border",
+                      "relative mt-3 before:absolute before:inset-x-2.5 before:-top-1.5 before:border-t before:border-border",
                   )}
                 >
-                  <span className="grid max-w-72">
+                  <Select.ItemIndicator className="flex h-lh items-center self-start">
+                    <CheckIcon className="size-3.5" />
+                  </Select.ItemIndicator>
+                  <span className="col-start-2 grid max-w-72">
                     <Select.ItemText>{option.label}</Select.ItemText>
                     {option.text !== undefined && (
                       <span className="text-xs text-pretty text-muted-foreground">
@@ -66,11 +67,8 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                       </span>
                     )}
                   </span>
-                  <Select.ItemIndicator className={cn(hasNotes && "-ml-4")}>
-                    <CheckIcon className="size-3.5" />
-                  </Select.ItemIndicator>
                   {option.note !== undefined && (
-                    <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+                    <span className="ml-6 text-xs text-muted-foreground tabular-nums">
                       {option.note}
                     </span>
                   )}
