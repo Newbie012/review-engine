@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect } from "vitest";
 import type { PullTestModel } from "../glossary.ts";
-import { it, type TestDriver } from "../test-driver.ts";
+import { it, type TestDriver, toDay } from "../test-driver.ts";
 
 const changes: { name: string; change: Partial<PullTestModel> }[] = [
   { name: "was closed", change: { isClosed: true } },
@@ -91,6 +91,18 @@ describe("run for a guest", () => {
     // ARRANGE
     const pull = createGuestPull(driver);
     driver.setGuests({ people: [] });
+
+    // ACT
+    const { outputs } = await driver.startRun({ trigger: "review", pull, startedBy: "gina" });
+
+    // ASSERT
+    expect(outputs.mode).toBe("skip");
+  });
+
+  it("should skip someone whose last day is over", async ({ driver }) => {
+    // ARRANGE
+    const author = driver.createGuest({ login: "gina", lastDay: toDay({ daysFromNow: -1 }) });
+    const pull = driver.createPull({ author, isFork: true });
 
     // ACT
     const { outputs } = await driver.startRun({ trigger: "review", pull, startedBy: "gina" });
