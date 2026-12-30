@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect } from "vitest";
 import { app } from "../fakes/github.ts";
-import type { RateTestModel } from "../glossary.ts";
 import { it, signInAsAdmin, type TestDriver, toCommitAuthor, toDay } from "../test-driver.ts";
 
 const limits = {
@@ -19,35 +18,38 @@ describe("guests in the settings", () => {
   beforeEach<{ driver: TestDriver }>(({ driver }) => driver.turnOnGuests());
   beforeEach(signInAsAdmin);
 
-  it("should add a guest, as a commit by the admin", async ({ driver }) => {
+  it.for([{}, { lastDay: "2099-01-31" }])(
+    "should add a guest with %j",
+    async (terms, { driver }) => {
+      // ARRANGE
+      const { login, id } = driver.createPerson({ login: "gina" });
+
+      // ACT
+      const response = await driver.addGuest({ login, ...terms });
+      const { settings } = await driver.readDashboard();
+
+      // ASSERT
+      expect(response.status).toBe(201);
+      expect(settings.guests).toEqual({ ...first, people: [{ login, id, ...terms }] });
+
+      expect(driver.listCommits()).toMatchObject([
+        { message: "Add gina as a guest", author: toCommitAuthor(driver.admin) },
+      ]);
+    },
+  );
+
+  it("should not add a guest twice", async ({ driver }) => {
     // ARRANGE
-    const { login, id } = driver.createPerson({ login: "gina" });
+    const { login, id } = driver.createGuest({ login: "gina", lastDay: "2099-01-31" });
 
     // ACT
-    const response = await driver.addGuest({ login });
+    const response = await driver.addGuest({ login, lastDay: toDay({ daysFromNow: 90 }) });
     const { settings } = await driver.readDashboard();
 
     // ASSERT
-    expect(response.status).toBe(201);
-    expect(settings.guests).toEqual({ ...first, people: [{ login, id }] });
-
-    expect(driver.listCommits()).toMatchObject([
-      { message: "Add gina as a guest", author: toCommitAuthor(driver.admin) },
-    ]);
-  });
-
-  it("should have a guest once when added again, with their own limit", async ({ driver }) => {
-    // ARRANGE
-    const limit = limits.perGuest as RateTestModel;
-    const { login, id } = driver.createGuest({ login: "gina", lastDay: "2026-01-31", limit });
-    const lastDay = toDay({ daysFromNow: 90 });
-
-    // ACT
-    await driver.addGuest({ login, lastDay });
-    const { settings } = await driver.readDashboard();
-
-    // ASSERT
-    expect(settings.guests?.people).toEqual([{ login, id, lastDay, limit }]);
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain("gina is a guest already.");
+    expect(settings.guests?.people).toEqual([{ login, id, lastDay: "2099-01-31" }]);
   });
 
   it("should change the last day and the limit of one guest", async ({ driver }) => {
@@ -138,7 +140,7 @@ describe("guests in the settings", () => {
   it.for([
     {},
     { ...limits, perPull: 0 },
-    { ...limits, perGuest: { count: 101, unit: "day" } },
+    { ...limits, perGuest: { count: 1001, unit: "day" } },
     { ...limits, perGuest: { count: 1.5, unit: "day" } },
     { ...limits, together: { count: 1, unit: "year" } },
     { ...limits, together: 5 },
