@@ -196,6 +196,81 @@ describe("guests on the settings page", () => {
       "Remove the guest gina",
     ]);
   });
+
+  it("should change the limits for everyone", async ({ driver }) => {
+    // ARRANGE
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.pressOnPage("Change limits");
+    await driver.writeOnPage({ label: "One PR", text: "1" });
+    await driver.writeOnPage({ label: "Each guest", text: "2" });
+    await driver.selectOnPage({ label: "Unit of: All guests", option: "an hour" });
+    await driver.pressOnPage("Save limits");
+
+    // ASSERT
+    expect(driver.readPage()).toContain(
+      "At most 1 review of one PR, 2 a day for each guest, and 10 an hour for all of them.",
+    );
+  });
+
+  it("should not call a discarded change saved", async ({ driver }) => {
+    // ARRANGE
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    await driver.pressOnPage("Change limits");
+    await driver.writeOnPage({ label: "One PR", text: "1" });
+    await driver.pressOnPage("Save limits");
+    const saved = driver.readPage();
+
+    // ACT
+    await driver.pressOnPage("Change limits");
+    await driver.writeOnPage({ label: "One PR", text: "7" });
+    await driver.pressOnPage("Discard");
+
+    // ASSERT
+    expect(saved).toContain("Saved.");
+    expect(driver.readPage()).not.toContain("Saved.");
+    expect(driver.readPage()).toContain("At most 1 review of one PR");
+  });
+
+  it("should say why the limits weren't saved, until they're discarded", async ({ driver }) => {
+    // ARRANGE
+    const message = "The dashboard didn't get an answer.";
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    await driver.pressOnPage("Change limits");
+    driver.stopServer();
+
+    // ACT
+    await driver.pressOnPage("Save limits");
+    const failed = driver.readPage();
+    await driver.pressOnPage("Discard");
+    await driver.pressOnPage("Change limits");
+
+    // ASSERT
+    expect(failed).toContain(message);
+    expect(driver.readPage()).not.toContain(message);
+  });
+
+  it("should wait with other limits until they're saved", async ({ driver }) => {
+    // ARRANGE
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    await driver.pressOnPage("Change limits");
+    driver.blockServer();
+
+    // ACT
+    await driver.pressOnPage("Save limits");
+    const locked = driver.listPageFields().filter(({ isLocked }) => isLocked);
+
+    // ASSERT
+    expect(locked.map(({ label }) => label)).toEqual(["One PR", "Each guest", "All guests"]);
+
+    expect(driver.listPageLocks()).toEqual([
+      "Unit of: Each guest",
+      "Unit of: All guests",
+      "Saving…",
+      "Discard",
+    ]);
+  });
 });
 
 describe("settings page without guests in app.json", () => {
