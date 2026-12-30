@@ -36,6 +36,7 @@ writeOutput("author", author);
 writeOutput("opened-at", openedAt);
 writeOutput("is-fork", String(isFork));
 writeOutput("tone", settings.tone);
+writeOutput("code-access", appInfo.hasHomeApp === true ? "read" : "write");
 writeOutput("read-at", new Date().toISOString().replace(/\.\d+/, ""));
 
 const participants = ["review", "reply", "learn"].includes(mode) ? findParticipants() : [];

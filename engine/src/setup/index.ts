@@ -18,6 +18,8 @@ const SECRETS = [
 
 if (existsSync(SECRETS_FILE)) {
   console.log(`Going on with the app in ${SECRETS_FILE}. To create another one, move it away.`);
+} else if (appInfo.hasHomeApp === true) {
+  throw new Error("Create both apps by hand, as engine/docs/set-up.md says.");
 } else {
   await createApp();
 }

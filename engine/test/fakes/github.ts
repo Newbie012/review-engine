@@ -318,7 +318,11 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
       return toNotFound(c);
     }
 
-    if (query.includes("resolveReviewThread")) {
+    if (query.includes("minimizeComment")) {
+      return c.json({ data: hideComment(state, query) });
+    }
+
+    if (query.includes("resolveReviewThread") && state.homeAppId === undefined) {
       return c.json({ data: resolveThread(state, query) });
     }
 
@@ -548,7 +552,11 @@ function readThreads(state: GitHubState, query: string) {
   const nodes = lineComments
     .filter(({ repliesTo }) => repliesTo === null)
     .map(({ id, author, isResolved }) => {
-      const comment = { databaseId: id, viewerDidAuthor: author.login === app.bot };
+      const comment = {
+        id: `comment-${id}`,
+        databaseId: id,
+        viewerDidAuthor: author.login === app.bot,
+      };
       return { id: `thread-${id}`, isResolved, comments: { nodes: [comment] } };
     });
 
@@ -561,6 +569,17 @@ function resolveThread(state: GitHubState, query: string) {
 
   if (comment !== undefined && "isResolved" in comment) {
     comment.isResolved = true;
+  }
+
+  return {};
+}
+
+function hideComment(state: GitHubState, query: string) {
+  const [, id] = /subjectId: "comment-(\d+)", classifier: RESOLVED/.exec(query) ?? [];
+  const comment = state.findComment(Number(id));
+
+  if (comment !== undefined && "isHidden" in comment) {
+    comment.isHidden = true;
   }
 
   return {};

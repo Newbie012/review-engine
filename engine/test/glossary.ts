@@ -112,6 +112,7 @@ export interface LineCommentTestModel extends CommentTestModel {
   path: string;
   line: number;
   isResolved: boolean;
+  isHidden: boolean;
 }
 
 export function generateLineCommentTestModel(
@@ -124,6 +125,7 @@ export function generateLineCommentTestModel(
     path: "src/shoe.ts",
     line: 11,
     isResolved: false,
+    isHidden: false,
     ...overrides,
   };
 }

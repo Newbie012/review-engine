@@ -75,16 +75,16 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 
 ## Findings
 
-| Word         | Meaning                                         | Don't say           |
-| ------------ | ----------------------------------------------- | ------------------- |
-| **Finding**  | One problem that a review reports.              | issue, comment, bug |
-| **Severity** | **Major**, **moderate** or **nitpick**.         | priority, level     |
-| **Badge**    | The picture with the severity above a finding.  | tag, pill           |
-| **Proof**    | How the reviewer showed that a finding is real. | evidence            |
-| **Fixed**    | The author changed the code.                    | closed              |
-| **Declined** | A person said no to the finding.                | dismissed, ignored  |
-| **Missed**   | A real problem that only other reviewers found. |                     |
-| **Resolved** | Fixed or declined, so its thread is closed.     | done                |
+| Word         | Meaning                                                                                                   | Don't say           |
+| ------------ | --------------------------------------------------------------------------------------------------------- | ------------------- |
+| **Finding**  | One problem that a review reports.                                                                        | issue, comment, bug |
+| **Severity** | **Major**, **moderate** or **nitpick**.                                                                   | priority, level     |
+| **Badge**    | The picture with the severity above a finding.                                                            | tag, pill           |
+| **Proof**    | How the reviewer showed that a finding is real.                                                           | evidence            |
+| **Fixed**    | The author changed the code.                                                                              | closed              |
+| **Declined** | A person said no to the finding.                                                                          | dismissed, ignored  |
+| **Missed**   | A real problem that only other reviewers found.                                                           |                     |
+| **Resolved** | Fixed or declined, so its thread is closed, or its comment is hidden when the home has an app of its own. | done                |
 
 ## What it keeps
 

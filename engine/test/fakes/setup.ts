@@ -90,7 +90,7 @@ export class Setup {
     const commands = files.filter((name) => name.startsWith("command-"));
 
     return {
-      secrets: parseEnv(this.read("secrets.env")),
+      secrets: files.includes("secrets.env") ? parseEnv(this.read("secrets.env")) : {},
       ghCalls: commands.map((name) => ({
         command: this.read(name),
         input: this.read(name.replace("command", "input")),
