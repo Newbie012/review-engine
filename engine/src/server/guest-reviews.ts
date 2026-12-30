@@ -36,15 +36,15 @@ export class GuestReviews {
         return { reviews: null, result: "covered" };
       }
 
-      const lastDay = reviews.filter(({ at }) => Date.parse(at) > now - ONE_DAY);
-      const lastHour = reviews.filter(({ at }) => Date.parse(at) > now - ONE_HOUR);
-      const byGuest = lastHour.filter(({ guest }) => guest === pull.guest);
+      const pastDay = reviews.filter(({ at }) => Date.parse(at) > now - ONE_DAY);
+      const pastHour = reviews.filter(({ at }) => Date.parse(at) > now - ONE_HOUR);
+      const byGuest = pastHour.filter(({ guest }) => guest === pull.guest);
 
       const isFull =
         ofPull.length >= limits.perPull ||
         byGuest.length >= limits.perHourEach ||
-        lastHour.length >= limits.perHour ||
-        lastDay.length >= limits.perDay;
+        pastHour.length >= limits.perHour ||
+        pastDay.length >= limits.perDay;
 
       if (isFull) {
         return { reviews: null, result: "limited" };

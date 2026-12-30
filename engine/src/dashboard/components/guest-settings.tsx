@@ -3,6 +3,7 @@ import { type FormEvent, useId, useState } from "react";
 import {
   type Guest,
   type GuestLimits,
+  isDay,
   isOver,
   MOST_GUEST_REVIEWS,
   toDay,
@@ -60,10 +61,11 @@ function GuestList({ people }: GuestListProps) {
 
   return (
     <>
-      <form onSubmit={add} className="mt-3 flex gap-3">
+      <form onSubmit={add} className="mt-3 flex flex-wrap gap-3">
         <Input
           aria-label="Add a guest"
           placeholder="GitHub username"
+          className="min-w-48 flex-1"
           value={text}
           readOnly={isPending}
           onChange={({ target }) => setText(target.value)}
@@ -107,6 +109,10 @@ function GuestList({ people }: GuestListProps) {
 function describeStay(guest: Guest): string {
   if (guest.lastDay === undefined) {
     return "No last day";
+  }
+
+  if (!isDay(guest.lastDay)) {
+    return "Ended";
   }
 
   return `${isOver(guest) ? "Ended" : "Until"} ${formatDate(guest.lastDay)}`;

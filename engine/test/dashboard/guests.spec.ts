@@ -41,11 +41,28 @@ describe("guests on the settings page", () => {
     ]);
   });
 
+  it("should add someone without an end when the date is empty", async ({ driver }) => {
+    // ARRANGE
+    driver.turnOnGuests();
+    const { login, id } = driver.createPerson({ login: "gina" });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.writeOnPage({ label: "Last day", text: "" });
+    await driver.writeOnPage({ label: "Add a guest", text: "gina" });
+    await driver.pressOnPage("Add guest");
+    const { settings } = await driver.readDashboard();
+
+    // ASSERT
+    expect(settings.guests?.people).toEqual([{ login, id }]);
+  });
+
   it("should say who has no last day, and whose is over", async ({ driver }) => {
     // ARRANGE
     driver.turnOnGuests();
     driver.createGuest({ login: "gina" });
     driver.createGuest({ login: "otto", lastDay: "2026-01-31" });
+    driver.createGuest({ login: "sam", lastDay: "2027-02-30" });
 
     // ACT
     await driver.openPage({ person: driver.admin, path: "/settings" });
@@ -53,6 +70,7 @@ describe("guests on the settings page", () => {
     // ASSERT
     expect(driver.readPage()).toMatch(/gina ?No last day/);
     expect(driver.readPage()).toMatch(/otto ?Ended Jan 31, 2026/);
+    expect(driver.listPageItems().at(-1)).toMatch(/^sam ?Ended$/);
   });
 
   it("should say why someone can't be a guest", async ({ driver }) => {
@@ -80,7 +98,12 @@ describe("guests on the settings page", () => {
     await driver.pressOnPage("Add guest");
 
     // ASSERT
-    expect(driver.listPageLocks()).toEqual(["Add a guest", "Add guest", "Remove the guest gina"]);
+    expect(driver.listPageLocks()).toEqual([
+      "Add a guest",
+      "Add guest",
+      "Remove the guest gina",
+      "Last day",
+    ]);
   });
 
   it("should wait with other limits until they're saved", async ({ driver }) => {
