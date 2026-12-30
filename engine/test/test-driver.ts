@@ -40,6 +40,7 @@ import {
   type SettingsFileTestModel,
   type GuestsTestModel,
   type GuestReviewTestModel,
+  type GuestTermsTestModel,
   type MemoryTestModel,
   type MetricsTestModel,
   type CommitTestModel,
@@ -518,10 +519,10 @@ export class TestDriver {
     this.writeSettings({ ...this.readSettings(), guests });
   }
 
-  createGuest({ login, ...stay }: { login: string; lastDay?: string }): PersonTestModel {
+  createGuest({ login, ...terms }: { login: string } & GuestTermsTestModel): PersonTestModel {
     const person = this.createPerson({ login });
     const { guests = {} } = this.readSettings();
-    const people = [...(guests.people ?? []), { login, id: person.id, ...stay }];
+    const people = [...(guests.people ?? []), { login, id: person.id, ...terms }];
     this.setGuests({ ...guests, people });
     return person;
   }
@@ -546,6 +547,11 @@ export class TestDriver {
       body: { login, lastDay },
       origin: app.site,
     });
+  }
+
+  changeGuest({ id }: PersonTestModel, body: object): Promise<Response> {
+    const path = `/api/guests/people/${id}`;
+    return this.sendRequest({ method: "PUT", path, body, origin: app.site });
   }
 
   removeGuest({ id }: PersonTestModel): Promise<Response> {

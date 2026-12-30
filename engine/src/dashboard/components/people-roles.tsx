@@ -71,6 +71,8 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
       </p>
       {isEverywhere && (
         <AddPerson
+          label="Add a person"
+          placeholder="Add a person by name or GitHub username"
           candidates={candidates.filter(({ id, login }) => {
             return !fixedAdmins.includes(login) && !approved.some((person) => person.id === id);
           })}

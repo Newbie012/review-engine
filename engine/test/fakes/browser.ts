@@ -148,11 +148,8 @@ export class Browser {
   }
 
   listLocks(): string[] {
-    const dates = document.querySelectorAll<HTMLElement>("input[type=date]");
-
-    return ["textbox", "combobox", "switch", "button"]
+    return ["combobox", "switch", "button"]
       .flatMap((role) => screen.queryAllByRole(role))
-      .concat(...dates)
       .filter((element) => element.matches(":disabled, [aria-disabled=true], [readonly]"))
       .map((element) => element.ariaLabel ?? toText(element));
   }

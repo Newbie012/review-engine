@@ -252,7 +252,21 @@ export class HomeRepository {
     await this.changeGuests({
       message: `Add ${guest.login} as a guest`,
       person,
-      change: ({ people }) => ({ people: [...people.filter(({ id }) => id !== guest.id), guest] }),
+      change: ({ people }) => {
+        const current = people.find(({ id }) => id === guest.id);
+        const others = people.filter(({ id }) => id !== guest.id);
+        return { people: [...others, { ...current, ...guest }] };
+      },
+    });
+  }
+
+  async changeGuest(guest: Guest, person: Person) {
+    await this.changeGuests({
+      message: `Change ${guest.login} as a guest`,
+      person,
+      change: ({ people }) => ({
+        people: people.map((one) => (one.id === guest.id ? guest : one)),
+      }),
     });
   }
 

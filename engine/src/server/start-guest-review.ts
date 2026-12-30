@@ -1,5 +1,5 @@
 import { hasFeature } from "../settings/features.ts";
-import { findGuests, isGuest } from "../settings/guests.ts";
+import { findLimitsOf, isGuest } from "../settings/guests.ts";
 import { isInAccounts } from "./accounts.ts";
 import { GuestReviews } from "./guest-reviews.ts";
 import type { ReceivedEvent } from "./handle-event.ts";
@@ -36,7 +36,7 @@ export async function startGuestReview(received: ReceivedEvent): Promise<boolean
   const place = await reviews.takePlace({
     pull: { repository, number, guest: author.id },
     pushedAt: since === undefined ? Date.now() : Date.parse(since),
-    limits: findGuests(settings),
+    limits: findLimitsOf(author, settings),
   });
 
   if (place === "covered") {

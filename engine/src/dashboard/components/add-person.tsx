@@ -1,20 +1,28 @@
 import { Autocomplete } from "@base-ui/react/autocomplete";
 import { UserPlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import type { Candidate } from "../../server/dashboard-data.ts";
 import { PersonName } from "@/components/person-name";
 import { Spinner } from "@/components/spinner";
 import { Input } from "@/components/ui/input";
-import { searchCandidates, toLogin } from "@/lib/candidates";
+import { searchCandidates, type Suggestion, toLogin } from "@/lib/candidates";
 
 type AddPersonProps = {
-  candidates: Candidate[];
+  label: string;
+  placeholder: string;
+  candidates: Suggestion[];
   isLocked: boolean;
   wait: "Loading…" | "Saving…" | null;
   onAdd: (login: string, options: { onSuccess: () => void }) => void;
 };
 
-export function AddPerson({ candidates, isLocked, wait, onAdd }: AddPersonProps) {
+export function AddPerson({
+  label,
+  placeholder,
+  candidates,
+  isLocked,
+  wait,
+  onAdd,
+}: AddPersonProps) {
   const [text, setText] = useState("");
   const typed = toLogin(text);
   const found = searchCandidates(candidates, typed);
@@ -42,8 +50,8 @@ export function AddPerson({ candidates, isLocked, wait, onAdd }: AddPersonProps)
     >
       <div className="relative mt-3">
         <Autocomplete.Input
-          aria-label="Add a person"
-          placeholder="Add a person by name or GitHub username"
+          aria-label={label}
+          placeholder={placeholder}
           render={<Input className="pr-9" />}
         />
         {wait !== null && (
@@ -58,8 +66,12 @@ export function AddPerson({ candidates, isLocked, wait, onAdd }: AddPersonProps)
             <Autocomplete.List>
               {found.map((candidate) => {
                 return (
-                  <Autocomplete.Item key={candidate.id} {...addItem(candidate.login)}>
-                    <PersonName {...candidate} />
+                  <Autocomplete.Item key={candidate.login} {...addItem(candidate.login)}>
+                    <PersonName
+                      login={candidate.login}
+                      id={candidate.id}
+                      name={candidate.note ?? candidate.name}
+                    />
                   </Autocomplete.Item>
                 );
               })}

@@ -269,11 +269,20 @@ export interface SettingsFileTestModel {
 }
 
 export interface GuestsTestModel {
-  people: { login: string; id: number; lastDay?: string }[];
+  people: ({ login: string; id: number } & GuestTermsTestModel)[];
   perPull: number;
-  perHourEach: number;
-  perHour: number;
-  perDay: number;
+  perGuest: RateTestModel;
+  together: RateTestModel;
+}
+
+export interface RateTestModel {
+  count: number;
+  unit: "hour" | "day" | "week" | "month";
+}
+
+export interface GuestTermsTestModel {
+  lastDay?: string;
+  limit?: RateTestModel;
 }
 
 export interface GuestReviewTestModel extends PullNameTestModel {

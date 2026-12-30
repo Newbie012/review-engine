@@ -1,10 +1,23 @@
 import { beforeEach, describe, expect } from "vitest";
 import { createServer } from "../../src/server/server.ts";
 import { appInfo } from "../fakes/github.ts";
-import type { PersonTestModel, PullTestModel } from "../glossary.ts";
+import type {
+  GuestsTestModel,
+  PersonTestModel,
+  PullTestModel,
+  RateTestModel,
+} from "../glossary.ts";
 import { it, signInAsAdmin, type TestDriver, toDay } from "../test-driver.ts";
 
 const repository = "acme/shop";
+const once: RateTestModel = { count: 1, unit: "hour" };
+
+type LimitExample = {
+  name: string;
+  limits: Partial<GuestsTestModel>;
+  saved: { number: number; isByOther?: boolean };
+  isStarted: boolean;
+};
 
 const cannotReview: { name: string; pull: Partial<PullTestModel> }[] = [
   { name: "a draft", pull: { isDraft: true } },
@@ -201,49 +214,47 @@ describe("PR of a guest", () => {
     expect(driver.listRuns()).toEqual([]);
   });
 
-  it.for([
-    { name: "this PR", limits: { perPull: 1 }, number: 7, isSameGuest: true, isStarted: false },
-    { name: "another PR", limits: { perPull: 1 }, number: 8, isSameGuest: true, isStarted: true },
-    {
-      name: "this guest",
-      limits: { perHourEach: 1 },
-      number: 8,
-      isSameGuest: true,
-      isStarted: false,
-    },
+  it.for<LimitExample>([
+    { name: "this PR", limits: { perPull: 1 }, saved: { number: 7 }, isStarted: false },
+    { name: "another PR", limits: { perPull: 1 }, saved: { number: 8 }, isStarted: true },
+    { name: "this guest", limits: { perGuest: once }, saved: { number: 8 }, isStarted: false },
     {
       name: "another guest",
-      limits: { perHourEach: 1 },
-      number: 8,
-      isSameGuest: false,
+      limits: { perGuest: once },
+      saved: { number: 8, isByOther: true },
       isStarted: true,
     },
-    { name: "all guests", limits: { perHour: 1 }, number: 8, isSameGuest: false, isStarted: false },
-    { name: "a day", limits: { perDay: 1 }, number: 8, isSameGuest: false, isStarted: false },
-  ])(
-    "should count the limit of $name",
-    async ({ limits, number, isSameGuest, isStarted }, { driver }) => {
-      // ARRANGE
-      driver.setGuests(limits);
-      const author = driver.createGuest({ login: "gina" });
-      const other = driver.createGuest({ login: "otto" });
-      const guest = isSameGuest ? author.id : other.id;
-      driver.createGuestReviews([{ repository, number, guest, minutesAgo: 59 }]);
-
-      // ACT
-      await openPull(driver, author, {});
-
-      // ASSERT
-      expect(driver.listRuns()).toHaveLength(isStarted ? 1 : 0);
-      expect(driver.listLog()).toMatchObject([{ outcome: isStarted ? "started" : "limited" }]);
+    {
+      name: "all guests",
+      limits: { together: once },
+      saved: { number: 8, isByOther: true },
+      isStarted: false,
     },
-  );
+  ])("should count the limit of $name", async ({ limits, saved, isStarted }, { driver }) => {
+    // ARRANGE
+    driver.setGuests(limits);
+    const author = driver.createGuest({ login: "gina" });
+    const other = driver.createGuest({ login: "otto" });
+    const guest = saved.isByOther ? other.id : author.id;
+    driver.createGuestReviews([{ repository, number: saved.number, guest, minutesAgo: 59 }]);
+
+    // ACT
+    await openPull(driver, author, {});
+
+    // ASSERT
+    expect(driver.listRuns()).toHaveLength(isStarted ? 1 : 0);
+    expect(driver.listLog()).toMatchObject([{ outcome: isStarted ? "started" : "limited" }]);
+  });
 
   it.for([
     { most: 3, name: "of one PR", saved: { number: 7, minutesAgo: 61 }, isSameGuest: true },
-    { most: 3, name: "for one guest", saved: { number: 8, minutesAgo: 59 }, isSameGuest: true },
-    { most: 6, name: "for all guests", saved: { number: 8, minutesAgo: 59 }, isSameGuest: false },
-    { most: 10, name: "in a day", saved: { number: 8, minutesAgo: 23 * 60 }, isSameGuest: true },
+    { most: 5, name: "for one guest", saved: { number: 8, minutesAgo: 1439 }, isSameGuest: true },
+    {
+      most: 10,
+      name: "for all guests",
+      saved: { number: 8, minutesAgo: 1439 },
+      isSameGuest: false,
+    },
   ])(
     "should start at most $most reviews $name at first",
     async ({ most, saved, isSameGuest }, { driver }) => {
@@ -266,32 +277,108 @@ describe("PR of a guest", () => {
     },
   );
 
-  it("should count again after an hour, but not for the same PR", async ({ driver }) => {
+  it.for([
+    { unit: "hour" as const, hours: 1 },
+    { unit: "day" as const, hours: 24 },
+    { unit: "week" as const, hours: 7 * 24 },
+    { unit: "month" as const, hours: 30 * 24 },
+  ])("should count again after a $unit", async ({ unit, hours }, { driver }) => {
     // ARRANGE
-    driver.setGuests({ perPull: 1, perHourEach: 1, perHour: 1 });
+    driver.setGuests({ perGuest: { count: 1, unit } });
     const author = driver.createGuest({ login: "gina" });
-    driver.createGuestReviews([{ repository, number: 7, guest: author.id, minutesAgo: 61 }]);
+    const review = { repository, number: 8, guest: author.id };
 
     // ACT
-    await openPull(driver, author, { number: 7 });
-    await openPull(driver, author, { number: 8 });
+    driver.createGuestReviews([{ ...review, minutesAgo: hours * 60 - 1 }]);
+    const pull = await openPull(driver, author, {});
+    const before = driver.listRuns().length;
+    driver.createGuestReviews([{ ...review, minutesAgo: hours * 60 + 1 }]);
+    await driver.pushToPull({ pull, by: author });
 
     // ASSERT
-    expect(driver.listRuns()).toMatchObject([{ pull: { number: 8 } }]);
+    expect(before).toBe(0);
+    expect(driver.listRuns()).toHaveLength(1);
   });
 
-  it("should count again after a day", async ({ driver }) => {
+  it("should forget a review after 90 days", async ({ driver }) => {
     // ARRANGE
-    driver.setGuests({ perDay: 1 });
     const author = driver.createGuest({ login: "gina" });
-    driver.createGuestReviews([{ repository, number: 8, guest: author.id, minutesAgo: 25 * 60 }]);
+
+    driver.createGuestReviews(
+      [89, 91].map((days) => {
+        return { repository, number: days, guest: author.id, minutesAgo: days * 24 * 60 };
+      }),
+    );
 
     // ACT
     await openPull(driver, author, {});
 
     // ASSERT
-    expect(driver.listRuns()).toHaveLength(1);
+    expect(JSON.parse(driver.readHomeFile("guest-reviews.json") ?? "")).toMatchObject([
+      { number: 89 },
+      { number: 7 },
+    ]);
   });
+
+  it("should count for the same PR also after the unit", async ({ driver }) => {
+    // ARRANGE
+    driver.setGuests({ perPull: 1 });
+    const author = driver.createGuest({ login: "gina" });
+    driver.createGuestReviews([
+      { repository, number: 7, guest: author.id, minutesAgo: 60 * 24 * 60 },
+    ]);
+
+    // ACT
+    await openPull(driver, author, {});
+
+    // ASSERT
+    expect(driver.listRuns()).toEqual([]);
+  });
+
+  it.for([
+    { name: "more", limit: { count: 2, unit: "hour" as const }, runs: 1 },
+    { name: "less", limit: { count: 1, unit: "week" as const }, runs: 0 },
+  ])("should let one guest have $name than the others", async ({ limit, runs }, { driver }) => {
+    // ARRANGE
+    driver.setGuests({ perGuest: { count: limit.unit === "hour" ? 1 : 9, unit: "hour" } });
+    const author = driver.createGuest({ login: "gina", limit });
+    driver.createGuestReviews([{ repository, number: 8, guest: author.id, minutesAgo: 59 }]);
+
+    // ACT
+    await openPull(driver, author, {});
+
+    // ASSERT
+    expect(driver.listRuns()).toHaveLength(runs);
+  });
+
+  it("should keep to the limit of all guests also with a higher one of their own", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    driver.setGuests({ together: once });
+    const author = driver.createGuest({ login: "gina", limit: { count: 9, unit: "hour" } });
+    driver.createGuestReviews([{ repository, number: 8, guest: author.id, minutesAgo: 59 }]);
+
+    // ACT
+    await openPull(driver, author, {});
+
+    // ASSERT
+    expect(driver.listRuns()).toEqual([]);
+  });
+
+  it.for([{ count: 5, unit: "year" }, { unit: "day" }, 5])(
+    "should start nothing with %j as a limit",
+    async (limit, { driver }) => {
+      // ARRANGE
+      driver.setGuests({ perGuest: limit as RateTestModel });
+
+      // ACT
+      await openPull(driver, driver.createGuest({ login: "gina" }), {});
+
+      // ASSERT
+      expect(driver.listRuns()).toEqual([]);
+    },
+  );
 
   it.for([
     { lastDay: toDay({ daysFromNow: 1 }), runs: 1 },
@@ -318,8 +405,8 @@ describe("PR of a guest", () => {
     await Promise.allSettled(numbers.map((number) => openPull(driver, author, { number })));
 
     // ASSERT
-    expect(driver.listRuns()).toHaveLength(3);
-    expect(JSON.parse(driver.readHomeFile("guest-reviews.json") ?? "")).toHaveLength(3);
+    expect(driver.listRuns()).toHaveLength(5);
+    expect(JSON.parse(driver.readHomeFile("guest-reviews.json") ?? "")).toHaveLength(5);
   });
 
   it("should not count a review that couldn't start", async ({ driver }) => {

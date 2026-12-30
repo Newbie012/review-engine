@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { findGuests } from "../../settings/guests.ts";
 import { PREPARATION } from "../../settings/paths.ts";
 import { GuestSettings } from "@/components/guest-settings";
 import { OptIn } from "@/components/opt-in";
@@ -51,7 +52,7 @@ function SharedSettings() {
       {can("approve people") ? (
         <>
           <PeopleRoles repository={null} />
-          {settings.guests !== undefined && <GuestSettings guests={settings.guests} />}
+          {settings.guests !== undefined && <GuestSettings guests={findGuests(settings)} />}
         </>
       ) : (
         <>
