@@ -15,7 +15,7 @@ export type Guest = Person & GuestTerms;
 
 export type Guests = GuestLimits & { people: Guest[] };
 
-export const MOST_GUEST_REVIEWS = 100;
+export const MOST_GUEST_REVIEWS = 1000;
 
 const NO_GUESTS: Guests = {
   people: [],
@@ -72,6 +72,6 @@ export function isRate(value: unknown): value is Rate {
   return isCount(count) && UNITS.includes(unit);
 }
 
-function isCount(value: unknown): value is number {
+export function isCount(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= MOST_GUEST_REVIEWS;
 }

@@ -29,6 +29,8 @@ A review counts when it starts, also when it's cancelled or fails. Over a limit,
 
 The last two have a unit: `hour`, `day`, `week` or `month`. A week is the last 7 days and a month the last 30, not since Monday or the first. A guest can have a `limit` of their own instead of `perGuest`, but `together` still counts for everyone. A review counts for its PR for 90 days.
 
+Each limit is a whole number from 1 to 1000. With anything else, or a unit that isn't one of these, it counts as used up, so nothing starts.
+
 The server saves each start in `guest-reviews.json` in the home repository. The guests and the limits are in `settings.json`:
 
 ```json

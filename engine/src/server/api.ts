@@ -105,6 +105,10 @@ export const api = new Hono<AppEnv>()
       return refuse(`${guest.login} is under People already, so they can't be a guest too.`);
     }
 
+    if (findGuests(await home.readSettings()).people.some(({ id }) => id === guest.id)) {
+      return refuse(`${guest.login} is a guest already.`);
+    }
+
     await home.addGuest({ ...guest, lastDay }, person);
     return c.json({}, 201);
   })

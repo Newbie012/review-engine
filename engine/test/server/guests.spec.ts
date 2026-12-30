@@ -366,19 +366,34 @@ describe("PR of a guest", () => {
     expect(driver.listRuns()).toEqual([]);
   });
 
-  it.for([{ count: 5, unit: "year" }, { unit: "day" }, 5])(
-    "should start nothing with %j as a limit",
-    async (limit, { driver }) => {
-      // ARRANGE
-      driver.setGuests({ perGuest: limit as RateTestModel });
+  it.for([
+    { perGuest: { count: 5, unit: "year" } },
+    { perGuest: { unit: "day" } },
+    { perGuest: 5 },
+    { together: { count: 1001, unit: "month" } },
+    { perPull: { count: 3, unit: "day" } },
+    { perPull: "three" },
+  ])("should start nothing with %j as a limit", async (limits, { driver }) => {
+    // ARRANGE
+    driver.setGuests(limits as Partial<GuestsTestModel>);
 
-      // ACT
-      await openPull(driver, driver.createGuest({ login: "gina" }), {});
+    // ACT
+    await openPull(driver, driver.createGuest({ login: "gina" }), {});
 
-      // ASSERT
-      expect(driver.listRuns()).toEqual([]);
-    },
-  );
+    // ASSERT
+    expect(driver.listRuns()).toEqual([]);
+  });
+
+  it("should allow up to 1000 reviews", async ({ driver }) => {
+    // ARRANGE
+    driver.setGuests({ perPull: 1000, together: { count: 1000, unit: "month" } });
+
+    // ACT
+    await openPull(driver, driver.createGuest({ login: "gina" }), {});
+
+    // ASSERT
+    expect(driver.listRuns()).toHaveLength(1);
+  });
 
   it.for([
     { lastDay: toDay({ daysFromNow: 1 }), runs: 1 },
