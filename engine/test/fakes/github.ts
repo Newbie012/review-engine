@@ -1,4 +1,5 @@
 import { type Context, Hono } from "hono";
+import { packTar } from "modern-tar";
 import type { AppInfo } from "../../src/settings/app-info.ts";
 import {
   generateCommentTestModel,
@@ -348,6 +349,10 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
 
     const file = await files.find(path);
     return file ? c.json(file) : toNotFound(c);
+  });
+
+  github.get(`${REPOSITORY}/tarball/HEAD`, async (c) => {
+    return toName(c) === app.repository ? await files.pack() : toNotFound(c);
   });
 
   github.put(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
@@ -722,6 +727,26 @@ class HomeFiles {
     );
 
     return Object.fromEntries(await Promise.all(trees));
+  }
+
+  async pack(): Promise<Response> {
+    const top = `${app.repository.replace("/", "-")}-${HOME_COMMIT}`;
+
+    const files = [...this.state.homeFiles].map(([path, text]) => {
+      const size = new TextEncoder().encode(text).length;
+      return { header: { name: `${top}/${path}`, size, type: "file" as const }, body: text };
+    });
+
+    const folders = files.flatMap(({ header: { name } }) => {
+      return [...name.matchAll(/\//g)].map(({ index }) => name.slice(0, index + 1));
+    });
+
+    const entries = [...new Set(folders)].map((name) => {
+      return { header: { name, size: 0, type: "directory" as const } };
+    });
+
+    const { body } = new Response(await packTar([...entries, ...files]));
+    return new Response(body?.pipeThrough(new CompressionStream("gzip")));
   }
 
   private async readTree(path: string): Promise<TreeObject | null> {
