@@ -30,7 +30,7 @@ Ask before you run `pnpm run deploy` or `pnpm run setup`. The first changes the 
 | `engine/src/metrics-report/` | Makes `METRICS.md`                                                                    |
 | `engine/src/setup/`          | Creates the app on GitHub and writes its secrets to a file                            |
 | `engine/src/sync/`           | Brings a version of the engine to a home repository, as a PR                          |
-| `engine/actions/`            | The step of a run that reads the PR                                                   |
+| `engine/actions/`            | The steps of a run that create the read token and read the PR                         |
 | `engine/docs/`               | The docs, for everyone who uses or runs the reviewer                                  |
 | `engine/test/`               | The tests, see [Tests](.agents/docs/testing.md)                                       |
 | `wrangler.jsonc`             | The server's name and address on Cloudflare                                           |
