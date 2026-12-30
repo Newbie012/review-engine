@@ -334,6 +334,29 @@ describe("end of a review", () => {
 
     expect(status).toMatchObject({ state: "success", description: "4/5" });
   });
+
+  it("should hide a fixed finding when the app can't change code", async ({ driver }) => {
+    // ARRANGE
+    driver.addHomeApp();
+    const pull = driver.createPull({ labeledBy: driver.admin });
+
+    await driver.reviewPull({
+      pull,
+      findings: [
+        generateFindingTestModel({ title: "Fixed later" }),
+        generateFindingTestModel({ title: "Still open" }),
+      ],
+    });
+
+    // ACT
+    await driver.runWorkflow({ trigger: "review", pull, answer: { fixed: [1] } });
+
+    // ASSERT
+    expect(driver.listLineComments({ pull })).toMatchObject([
+      { isHidden: true, isResolved: false },
+      { isHidden: false, isResolved: false },
+    ]);
+  });
 });
 
 describe("answers to comments", () => {

@@ -69,6 +69,7 @@ jobs:
       opened-at: ${{ steps.start.outputs.opened-at }}
       is-fork: ${{ steps.start.outputs.is-fork }}
       tone: ${{ steps.start.outputs.tone }}
+      code-access: ${{ steps.start.outputs.code-access }}
       people: ${{ steps.start.outputs.people }}
       memory-parts: ${{ steps.start.outputs.memory-parts }}
       read-at: ${{ steps.start.outputs.read-at }}
@@ -313,7 +314,7 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ inputs.owner }}
           repositories: ${{ inputs.repository }}
-          permission-contents: write
+          permission-contents: ${{ needs.start.outputs.code-access }}
           permission-issues: write
           permission-pull-requests: write
           permission-statuses: write

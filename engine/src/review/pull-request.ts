@@ -16,7 +16,7 @@ type IssueEvent = { event: string; actor: Person | null; label?: { name: string 
 type ReviewThread = {
   id: string;
   isResolved: boolean;
-  comments: { nodes: { databaseId: number; viewerDidAuthor: boolean }[] };
+  comments: { nodes: { id: string; databaseId: number; viewerDidAuthor: boolean }[] };
 };
 
 type ThreadsResponse = {
@@ -156,7 +156,9 @@ export class PullRequest {
 
       if (!isResolved && comment?.viewerDidAuthor && commentIds.includes(comment.databaseId)) {
         this.repository.query(
-          `mutation { resolveReviewThread(input: { threadId: "${id}" }) { thread { id } } }`,
+          appInfo.hasHomeApp === true
+            ? `mutation { minimizeComment(input: { subjectId: "${comment.id}", classifier: RESOLVED }) { minimizedComment { isMinimized } } }`
+            : `mutation { resolveReviewThread(input: { threadId: "${id}" }) { thread { id } } }`,
         );
       }
     }
@@ -166,7 +168,7 @@ export class PullRequest {
     const [owner, name] = this.repository.name.split("/");
 
     const response = this.repository.query<ThreadsResponse>(
-      `{ repository(owner: "${owner}", name: "${name}") { pullRequest(number: ${this.number}) { reviewThreads(first: 100) { nodes { id isResolved comments(first: 1) { nodes { databaseId viewerDidAuthor } } } } } } }`,
+      `{ repository(owner: "${owner}", name: "${name}") { pullRequest(number: ${this.number}) { reviewThreads(first: 100) { nodes { id isResolved comments(first: 1) { nodes { id databaseId viewerDidAuthor } } } } } } }`,
     );
 
     return response.data.repository.pullRequest.reviewThreads.nodes;

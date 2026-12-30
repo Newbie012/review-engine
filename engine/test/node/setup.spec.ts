@@ -149,4 +149,17 @@ describe("setup", () => {
       expect(output).toContain(error);
     },
   );
+
+  it("should create no app when the home has one of its own", async ({ driver }) => {
+    // ARRANGE
+    driver.addHomeApp();
+    await driver.startSetup({ isSignedIn: true });
+
+    // ACT
+    const { ghCalls, output } = await driver.finishSetup();
+
+    // ASSERT
+    expect(ghCalls).toEqual([]);
+    expect(output).toContain("Create both apps by hand");
+  });
 });

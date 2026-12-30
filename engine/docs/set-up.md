@@ -84,17 +84,20 @@ Cloudflare keeps the secrets, so delete `secrets.env` after that. Later deploys 
 
 ## A second app for the home
 
-The server starts runs and saves settings in the home, so its app needs write access to the code and the actions there. With one app, it has that access in every repository. To keep it in the home, create another app by hand:
+The server starts runs and saves settings in the home, so its app needs write access to the code and the actions there. With one app, it has that access in every repository. To keep it in the home, create both apps by hand, and give the first one less:
 
-1. It can read and write actions and contents, and needs no webhook, no events and no callback URL.
-2. Install it only on the home.
-3. Give the server its ID and its key too, as `HOME_APP_ID` and `HOME_APP_PRIVATE_KEY`. The workflow doesn't need them. Put the ID in `secrets.env`, and then the key from the second app's `home-key.pem`, on one line:
+1. The first app follows [the steps above](#create-the-app-by-hand), but it can only read contents, and has no access to actions.
+2. The second app, for the home, can read and write actions and contents. It needs no webhook, no events and no callback URL.
+3. Install the second app only on the home.
+4. Give the server the ID and the key of the second app too, as `HOME_APP_ID` and `HOME_APP_PRIVATE_KEY`. The workflow doesn't need them. Put the ID in `secrets.env`, and then the key from the second app's `home-key.pem`, on one line:
 
    ```sh
    openssl pkcs8 -topk8 -nocrypt -in home-key.pem | awk 'BEGIN { printf "\nHOME_APP_PRIVATE_KEY=" } { printf "%s\\n", $0 } END { print "" }' >> secrets.env
    ```
 
-4. Write `"hasHomeApp": true` in `app.json`. On Cloudflare, deploy it together with the two secrets: `pnpm run deploy --secrets-file secrets.env`.
+5. Write `"hasHomeApp": true` in `app.json`. On Cloudflare, deploy it together with the two secrets: `pnpm run deploy --secrets-file secrets.env`.
+
+GitHub only lets an app resolve a conversation when it can change code. So with two apps, the reviewer hides its comment about a fixed finding, as resolved, and the conversation stays open.
 
 ## Bring a new version to an organization
 
@@ -158,7 +161,7 @@ Always write a full commit, not a branch. The code at that commit gets the home'
 ## Move an app to another server
 
 1. **Make new secrets** in the app's settings on GitHub, because Cloudflare doesn't show the old ones again: a private key, a client secret and a webhook secret. `APP_ID` and `APP_CLIENT_ID` stay the same.
-2. **Write `secrets.env` and run `pnpm run setup`**, as in the last two steps of [creating the app by hand](#create-the-app-by-hand). Without that file, setup creates a new app. The workflow gets the new key too, so you can delete the old one on GitHub once the new server runs.
+2. **Write `secrets.env` and run `pnpm run setup`**, as in the last two steps of [creating the app by hand](#create-the-app-by-hand). Without that file, setup creates a new app, or stops when there are [two apps](#a-second-app-for-the-home). The workflow gets the new key too, so you can delete the old one on GitHub once the new server runs.
 3. **Change `site`** in `app.json` when the address changes.
 4. **Start the new server** with that file, on Node or on Cloudflare as above.
 5. **Change the address of the webhook** and the callback URL in the app's settings.

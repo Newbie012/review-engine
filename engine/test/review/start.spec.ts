@@ -35,6 +35,29 @@ describe("start of a review", () => {
     });
   });
 
+  it("should ask for write access to the code", async ({ driver }) => {
+    // ARRANGE
+    const pull = driver.createPull({ labeledBy: driver.admin });
+
+    // ACT
+    const { outputs } = await driver.startRun({ trigger: "review", pull });
+
+    // ASSERT
+    expect(outputs).toMatchObject({ "code-access": "write" });
+  });
+
+  it("should only read the code when the home has its own app", async ({ driver }) => {
+    // ARRANGE
+    driver.addHomeApp();
+    const pull = driver.createPull({ labeledBy: driver.admin });
+
+    // ACT
+    const { outputs } = await driver.startRun({ trigger: "review", pull });
+
+    // ASSERT
+    expect(outputs).toMatchObject({ "code-access": "read" });
+  });
+
   it("should draw the words of a running review next to the ring", async ({ driver }) => {
     // ARRANGE
     driver.setLook("rings");
