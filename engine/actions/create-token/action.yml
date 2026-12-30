@@ -1,0 +1,85 @@
+name: Create read token
+description: Creates a token that can only read one repository and the private submodules of its default branch. It works for one hour, also in later jobs.
+inputs:
+  client-id:
+    required: true
+  private-key:
+    required: true
+  owner:
+    required: true
+  repository:
+    required: true
+outputs:
+  app-slug:
+    value: ${{ steps.token.outputs.app-slug }}
+  token:
+    value: ${{ steps.all.outputs.token || steps.token.outputs.token }}
+runs:
+  using: composite
+  steps:
+    - id: token
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: ${{ inputs.owner }}
+        repositories: ${{ inputs.repository }}
+        skip-token-revoke: true
+        permission-contents: read
+        permission-issues: read
+        permission-pull-requests: read
+    - name: Check for submodules
+      id: repository
+      shell: bash
+      env:
+        GH_TOKEN: ${{ steps.token.outputs.token }}
+        REPOSITORY: ${{ inputs.owner }}/${{ inputs.repository }}
+      run: |
+        files="$(gh api "repos/$REPOSITORY/contents" --jq '.[].name')"
+        is_private="$(gh api "repos/$REPOSITORY" --jq .private)"
+
+        if [ "$is_private" = true ] && grep -qx .gitmodules <<< "$files"; then
+          echo "has-submodules=true" >> "$GITHUB_OUTPUT"
+        fi
+    - name: Create submodule token
+      id: submodule-token
+      if: steps.repository.outputs.has-submodules == 'true'
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: ${{ inputs.owner }}
+        permission-contents: read
+    - name: Check out default branch
+      if: steps.repository.outputs.has-submodules == 'true'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: ${{ inputs.owner }}/${{ inputs.repository }}
+        token: ${{ steps.token.outputs.token }}
+        path: .default-branch
+        persist-credentials: false
+    - name: List private submodules
+      id: submodules
+      if: steps.repository.outputs.has-submodules == 'true'
+      shell: bash
+      env:
+        ACTION: ${{ github.action_path }}
+        OWNER: ${{ inputs.owner }}
+        TOKEN: ${{ steps.submodule-token.outputs.token }}
+      run: |
+        "$ACTION/../read-pull/get-submodules.sh" .default-branch
+        "$ACTION/list-private-submodules.sh" .default-branch >> "$GITHUB_OUTPUT"
+        rm -rf .default-branch
+    - name: Add private submodules
+      id: all
+      if: steps.submodules.outputs.private-submodules != ''
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: ${{ inputs.owner }}
+        repositories: ${{ inputs.repository }},${{ steps.submodules.outputs.private-submodules }}
+        skip-token-revoke: true
+        permission-contents: read
+        permission-issues: read
+        permission-pull-requests: read
