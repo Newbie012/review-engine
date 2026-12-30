@@ -33,7 +33,7 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | **Server**          | What GitHub and the dashboard talk to. It's in `engine/src/server/`.                                                                   | backend, API    |
 | **Image**           | The server and the dashboard packed to run with Docker.                                                                                | container       |
 | **Dashboard**       | The pages at the address in `site`.                                                                                                    | admin panel, UI |
-| **Look**            | What a home's comments and dashboard show for a score: its own pictures, or plain **rings** and words.                                 | theme, style    |
+| **Look**            | What a home's comments and dashboard show for a score and a severity: its own pictures, or plain **rings** and **badges**.             | theme, style    |
 | **Logo**            | What the dashboard shows next to its name: the one in `app.json`, or with **rings** a ring in the colours of all scores.               | icon, avatar    |
 | **Log**             | One line of the server for each sign-in, change, start and refusal.                                                                    | audit trail     |
 
@@ -78,6 +78,7 @@ One word for each thing. The code, the tests, the dashboard and the docs use the
 | ------------ | ----------------------------------------------- | ------------------- |
 | **Finding**  | One problem that a review reports.              | issue, comment, bug |
 | **Severity** | **Major**, **moderate** or **nitpick**.         | priority, level     |
+| **Badge**    | The picture with the severity above a finding.  | tag, pill           |
 | **Proof**    | How the reviewer showed that a finding is real. | evidence            |
 | **Fixed**    | The author changed the code.                    | closed              |
 | **Declined** | A person said no to the finding.                | dismissed, ignored  |

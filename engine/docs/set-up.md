@@ -18,7 +18,7 @@ Reviews always run on GitHub Actions, in the home. The server only needs a place
 - `admins`: who can do everything, in every repository.
 - `accounts`: other organizations or people on GitHub whose repositories it reviews too, such as `["octocat"]`. The owner of `home` is always one. It ignores every other account. The app has to be public on GitHub for this, under Advanced in its settings, so that it can be installed there.
 - `events`: how the server hears from GitHub. With `webhook`, GitHub calls the server. With [`polling`](#when-github-cant-reach-the-server), the server asks GitHub, which only works on Node. Without it, it's `webhook`.
-- `look`: write `rings` for a plain ring with the score and its words, and words for the rest. Leave it out to use pictures of your own.
+- `look`: write `rings` for a plain ring with the score and its words, and a plain badge for the severity. Leave it out to use pictures of your own.
 - `pictures`: the address of a folder with the pictures for comments on GitHub. With `rings`, you can leave it out.
   - Without an address, comments load the rings from the repository that has the engine, in the version that wrote the comment. That works when everyone who reads the PRs can also open that repository. Emails show the words without the pictures.
   - With an address, it has to be public, because GitHub loads the pictures. An address inside your own network doesn't work. For `rings`, put a copy of `engine/src/dashboard/public/rings/` there, and make [a new copy](#bring-a-new-version-to-an-organization) for every new version. That copy may also be in another private repository on GitHub that everyone who reads the PRs can open.

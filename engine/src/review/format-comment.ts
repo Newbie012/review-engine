@@ -70,7 +70,7 @@ function formatButton({ name, file, address }: Button): string {
   return `<a href="${address}">${formatPair({ file, style })}</a>`;
 }
 
-function formatPair({ file, style }: Pair): string {
+export function formatPair({ file, style }: Pair): string {
   const type = hasRings ? "svg" : "png";
   const dark = `<source media="(prefers-color-scheme: dark)" srcset="${pictures}/${file}-dark.${type}">`;
   return `<picture>${dark}<img ${style} src="${pictures}/${file}-light.${type}"></picture>`;

@@ -1,4 +1,5 @@
 import { hasRings, pictures } from "./app-info.ts";
+import { formatPair } from "./format-comment.ts";
 import type { ChangedFile } from "./github.ts";
 import type { PullRequest } from "./pull-request.ts";
 import type { Finding } from "./result.ts";
@@ -74,21 +75,19 @@ function findSeverity({ severity, proof }: Finding): Severity {
 function formatFinding(finding: NumberedFinding): string {
   const { number, severity, title, body } = finding;
 
-  const heading = `**${number}. ${title}**`;
-
-  const start = hasRings
-    ? [`${heading} · ${toName(severity)}`]
-    : [formatSeverity(severity), heading];
-
-  return [...start, body, formatEvidence(finding)].filter((part) => part !== "").join("\n\n");
+  return [formatSeverity(severity), `**${number}. ${title}**`, body, formatEvidence(finding)]
+    .filter((part) => part !== "")
+    .join("\n\n");
 }
 
 function formatSeverity(severity: Severity): string {
-  return `<img align="middle" height="18" alt="${toName(severity)}" src="${pictures}/${severity}.png">`;
-}
+  const name = `${severity[0]?.toUpperCase()}${severity.slice(1)}`;
 
-function toName(severity: Severity): string {
-  return `${severity[0]?.toUpperCase()}${severity.slice(1)}`;
+  if (hasRings) {
+    return formatPair({ file: severity, style: `align="middle" height="20" alt="${name}"` });
+  }
+
+  return `<img align="middle" height="18" alt="${name}" src="${pictures}/${severity}.png">`;
 }
 
 function formatEvidence({ severity, proof, rule }: Finding): string {
