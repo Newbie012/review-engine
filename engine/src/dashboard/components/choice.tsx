@@ -48,9 +48,12 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                 <Select.Item
                   key={option.value}
                   value={option.value}
-                  className="flex cursor-pointer items-center justify-between gap-6 rounded-lg px-3 py-2 outline-none select-none data-highlighted:bg-foreground/8"
+                  className="grid cursor-pointer grid-cols-[0.875rem_1fr] items-center gap-x-2.5 rounded-lg py-2 pr-3 pl-2.5 outline-none select-none data-highlighted:bg-foreground/8"
                 >
-                  <span className="grid max-w-72">
+                  <Select.ItemIndicator className="flex h-lh items-center self-start">
+                    <CheckIcon className="size-3.5" />
+                  </Select.ItemIndicator>
+                  <span className="col-start-2 grid max-w-72">
                     <Select.ItemText>{option.label}</Select.ItemText>
                     {option.text !== undefined && (
                       <span className="text-xs text-pretty text-muted-foreground">
@@ -58,9 +61,6 @@ export function Choice<T extends string | number | null>(props: ChoiceProps<T>) 
                       </span>
                     )}
                   </span>
-                  <Select.ItemIndicator>
-                    <CheckIcon className="size-3.5" />
-                  </Select.ItemIndicator>
                 </Select.Item>
               );
             })}
