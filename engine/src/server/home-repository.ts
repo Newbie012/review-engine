@@ -3,7 +3,7 @@ import { type App, type Octokit, RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { MEMORY, METRICS, SETTINGS, toMemoryPath } from "../settings/paths.ts";
 import { hasFeature } from "../settings/features.ts";
-import { findGuests, type GuestLimits, type Guests } from "../settings/guests.ts";
+import { findGuests, type Guest, type GuestLimits, type Guests } from "../settings/guests.ts";
 import { isOptedIn } from "../settings/people.ts";
 import type { RepositoryRole, Role } from "../settings/roles.ts";
 import type { Approval, Person, Settings, SettingsFile } from "../settings/settings.ts";
@@ -248,11 +248,25 @@ export class HomeRepository {
     });
   }
 
-  async addGuest(guest: Person, person: Person) {
+  async addGuest(guest: Guest, person: Person) {
     await this.changeGuests({
       message: `Add ${guest.login} as a guest`,
       person,
-      change: ({ people }) => ({ people: [...people.filter(({ id }) => id !== guest.id), guest] }),
+      change: ({ people }) => {
+        const current = people.find(({ id }) => id === guest.id);
+        const others = people.filter(({ id }) => id !== guest.id);
+        return { people: [...others, { ...current, ...guest }] };
+      },
+    });
+  }
+
+  async changeGuest(guest: Guest, person: Person) {
+    await this.changeGuests({
+      message: `Change ${guest.login} as a guest`,
+      person,
+      change: ({ people }) => ({
+        people: people.map((one) => (one.id === guest.id ? guest : one)),
+      }),
     });
   }
 

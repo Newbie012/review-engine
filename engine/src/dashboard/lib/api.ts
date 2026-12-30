@@ -1,5 +1,4 @@
 import { hc } from "hono/client";
-import type { GuestLimits } from "../../settings/guests.ts";
 import type { Person, Settings } from "../../settings/settings.ts";
 import type { Api } from "../../server/api.ts";
 import type { DashboardData, Memory } from "../../server/dashboard-data.ts";
@@ -52,18 +51,6 @@ export function saveOptInOf({ id }: Person, isOptedIn: boolean) {
 
 export function approvePerson(login: string) {
   return api.approvals.$post({ json: { login } });
-}
-
-export function addGuest(login: string) {
-  return api.guests.people.$post({ json: { login } });
-}
-
-export function removeGuest({ id }: Person) {
-  return api.guests.people[":id"].$delete({ param: { id: String(id) } });
-}
-
-export function saveGuestLimits(json: GuestLimits) {
-  return api.guests.limits.$put({ json });
 }
 
 type SavedRole = { id: number; change: RoleChange };

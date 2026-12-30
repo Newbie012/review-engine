@@ -1,11 +1,20 @@
 import { RequestError } from "octokit";
 import { GUEST_REVIEWS } from "../settings/paths.ts";
-import type { GuestLimits } from "../settings/guests.ts";
+import { type GuestLimits, isRate, type Rate, type Unit } from "../settings/guests.ts";
 import type { HomeRepository } from "./home-repository.ts";
 
 const QUIET_TIME = 2 * 60 * 1000;
 const ONE_HOUR = 60 * 60 * 1000;
-const KEPT = 90 * 24 * ONE_HOUR;
+const ONE_DAY = 24 * ONE_HOUR;
+const KEPT = 90 * ONE_DAY;
+
+const LENGTHS: Record<Unit, number> = {
+  hour: ONE_HOUR,
+  day: ONE_DAY,
+  week: 7 * ONE_DAY,
+  month: 30 * ONE_DAY,
+};
+
 const MOST_TRIES = 8;
 const LONGEST_PAUSE = 300;
 
@@ -35,13 +44,12 @@ export class GuestReviews {
         return { reviews: null, result: "covered" };
       }
 
-      const lastHour = reviews.filter(({ at }) => Date.parse(at) > now - ONE_HOUR);
-      const byGuest = lastHour.filter(({ guest }) => guest === pull.guest);
+      const byGuest = reviews.filter(({ guest }) => guest === pull.guest);
 
       const isFull =
         ofPull.length >= limits.perPull ||
-        byGuest.length >= limits.perHourEach ||
-        lastHour.length >= limits.perHour;
+        isUsedUp(limits.perGuest, byGuest) ||
+        isUsedUp(limits.together, reviews);
 
       if (isFull) {
         return { reviews: null, result: "limited" };
@@ -87,6 +95,15 @@ export class GuestReviews {
       await new Promise((resolve) => setTimeout(resolve, Math.random() * LONGEST_PAUSE));
     }
   }
+}
+
+function isUsedUp(limit: Rate, reviews: GuestReview[]): boolean {
+  if (!isRate(limit)) {
+    return true;
+  }
+
+  const start = Date.now() - LENGTHS[limit.unit];
+  return reviews.filter(({ at }) => Date.parse(at) > start).length >= limit.count;
 }
 
 function isSamePull(one: GuestPull, other: GuestPull): boolean {

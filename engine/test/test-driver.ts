@@ -40,6 +40,7 @@ import {
   type SettingsFileTestModel,
   type GuestsTestModel,
   type GuestReviewTestModel,
+  type GuestTermsTestModel,
   type MemoryTestModel,
   type MetricsTestModel,
   type CommitTestModel,
@@ -171,6 +172,10 @@ export const it = test.extend<Fixtures>({
 
 export async function signInAsAdmin({ driver }: Fixtures) {
   await driver.signIn({ person: driver.admin });
+}
+
+export function toDay({ daysFromNow }: { daysFromNow: number }): string {
+  return new Date(Date.now() + daysFromNow * 86_400_000).toISOString().slice(0, 10);
 }
 
 export function toCommitAuthor({ login, id }: PersonTestModel) {
@@ -514,10 +519,10 @@ export class TestDriver {
     this.writeSettings({ ...this.readSettings(), guests });
   }
 
-  createGuest({ login }: { login: string }): PersonTestModel {
+  createGuest({ login, ...terms }: { login: string } & GuestTermsTestModel): PersonTestModel {
     const person = this.createPerson({ login });
     const { guests = {} } = this.readSettings();
-    const people = [...(guests.people ?? []), { login, id: person.id }];
+    const people = [...(guests.people ?? []), { login, id: person.id, ...terms }];
     this.setGuests({ ...guests, people });
     return person;
   }
@@ -535,13 +540,18 @@ export class TestDriver {
     this.state.changeAfterRead = () => Object.assign(pull, change);
   }
 
-  addGuest({ login }: Pick<PersonTestModel, "login">): Promise<Response> {
+  addGuest({ login, lastDay }: { login: string; lastDay?: string }): Promise<Response> {
     return this.sendRequest({
       method: "POST",
       path: "/api/guests/people",
-      body: { login },
+      body: { login, lastDay },
       origin: app.site,
     });
+  }
+
+  changeGuest({ id }: PersonTestModel, body: object): Promise<Response> {
+    const path = `/api/guests/people/${id}`;
+    return this.sendRequest({ method: "PUT", path, body, origin: app.site });
   }
 
   removeGuest({ id }: PersonTestModel): Promise<Response> {

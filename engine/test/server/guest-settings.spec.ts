@@ -1,9 +1,19 @@
 import { beforeEach, describe, expect } from "vitest";
 import { app } from "../fakes/github.ts";
-import { it, signInAsAdmin, type TestDriver, toCommitAuthor } from "../test-driver.ts";
+import type { RateTestModel } from "../glossary.ts";
+import { it, signInAsAdmin, type TestDriver, toCommitAuthor, toDay } from "../test-driver.ts";
 
-const limits = { perPull: 2, perHourEach: 4, perHour: 8 };
-const first = { perPull: 3, perHourEach: 3, perHour: 6 };
+const limits = {
+  perPull: 2,
+  perGuest: { count: 4, unit: "week" },
+  together: { count: 20, unit: "month" },
+};
+
+const first = {
+  perPull: 3,
+  perGuest: { count: 5, unit: "day" },
+  together: { count: 10, unit: "day" },
+};
 
 describe("guests in the settings", () => {
   beforeEach<{ driver: TestDriver }>(({ driver }) => driver.turnOnGuests());
@@ -26,16 +36,76 @@ describe("guests in the settings", () => {
     ]);
   });
 
-  it("should have a guest once, also when added again", async ({ driver }) => {
+  it("should have a guest once when added again, with their own limit", async ({ driver }) => {
     // ARRANGE
-    const { login, id } = driver.createGuest({ login: "gina" });
+    const limit = limits.perGuest as RateTestModel;
+    const { login, id } = driver.createGuest({ login: "gina", lastDay: "2026-01-31", limit });
+    const lastDay = toDay({ daysFromNow: 90 });
 
     // ACT
-    await driver.addGuest({ login });
+    await driver.addGuest({ login, lastDay });
     const { settings } = await driver.readDashboard();
 
     // ASSERT
-    expect(settings.guests?.people).toEqual([{ login, id }]);
+    expect(settings.guests?.people).toEqual([{ login, id, lastDay, limit }]);
+  });
+
+  it("should change the last day and the limit of one guest", async ({ driver }) => {
+    // ARRANGE
+    const gina = driver.createGuest({ login: "gina", lastDay: "2026-01-31" });
+    const otto = driver.createGuest({ login: "otto", lastDay: "2026-01-31" });
+    const terms = { lastDay: "2027-03-31", limit: limits.perGuest };
+
+    // ACT
+    const changed = await driver.changeGuest(gina, terms);
+    await driver.changeGuest(otto, {});
+    const { settings } = await driver.readDashboard();
+
+    // ASSERT
+    expect(changed.status).toBe(200);
+
+    expect(settings.guests?.people).toEqual([
+      { login: "gina", id: gina.id, ...terms },
+      { login: "otto", id: otto.id },
+    ]);
+  });
+
+  it("should not change someone who isn't a guest", async ({ driver }) => {
+    // ARRANGE
+    const person = driver.createPerson({ login: "gina" });
+
+    // ACT
+    const { status } = await driver.changeGuest(person, {});
+
+    // ASSERT
+    expect(status).toBe(404);
+  });
+
+  it.for(["2027-02-30", "31.03.2027", ""])(
+    "should refuse %j as the last day",
+    async (lastDay, { driver }) => {
+      // ARRANGE
+      const guest = driver.createGuest({ login: "gina" });
+
+      // ACT
+      const added = await driver.addGuest({ login: "gina", lastDay });
+      const changed = await driver.changeGuest(guest, { lastDay });
+
+      // ASSERT
+      expect([added.status, changed.status]).toEqual([400, 400]);
+      expect(driver.listCommits()).toEqual([]);
+    },
+  );
+
+  it("should refuse a limit without a unit", async ({ driver }) => {
+    // ARRANGE
+    const guest = driver.createGuest({ login: "gina" });
+
+    // ACT
+    const { status } = await driver.changeGuest(guest, { limit: { count: 5 } });
+
+    // ASSERT
+    expect(status).toBe(400);
   });
 
   it("should remove a guest", async ({ driver }) => {
@@ -65,17 +135,21 @@ describe("guests in the settings", () => {
     expect(settings.guests).toEqual({ ...limits, people: [{ login, id }] });
   });
 
-  it.for([{}, { ...limits, perPull: 0 }, { ...limits, perHour: 101 }, { ...limits, perHour: 1.5 }])(
-    "should refuse %j as limits",
-    async (wrong, { driver }) => {
-      // ACT
-      const { status } = await driver.saveGuestLimits(wrong);
+  it.for([
+    {},
+    { ...limits, perPull: 0 },
+    { ...limits, perGuest: { count: 101, unit: "day" } },
+    { ...limits, perGuest: { count: 1.5, unit: "day" } },
+    { ...limits, together: { count: 1, unit: "year" } },
+    { ...limits, together: 5 },
+  ])("should refuse %j as limits", async (wrong, { driver }) => {
+    // ACT
+    const { status } = await driver.saveGuestLimits(wrong);
 
-      // ASSERT
-      expect(status).toBe(400);
-      expect(driver.listCommits()).toEqual([]);
-    },
-  );
+    // ASSERT
+    expect(status).toBe(400);
+    expect(driver.listCommits()).toEqual([]);
+  });
 
   it("should not have someone who has an approval", async ({ driver }) => {
     // ARRANGE
@@ -105,13 +179,14 @@ describe("guests in the settings", () => {
 
     const answers = await Promise.all([
       driver.addGuest(guest),
+      driver.changeGuest(guest, {}),
       driver.removeGuest(guest),
       driver.saveGuestLimits(limits),
     ]);
 
     // ASSERT
     expect(settings).not.toHaveProperty("guests");
-    expect(answers.map(({ status }) => status)).toEqual([403, 403, 403]);
+    expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
   });
 });
 
@@ -135,6 +210,7 @@ describe("settings without guests in app.json", () => {
     const answers = await Promise.all([
       driver.addGuest(guest),
       driver.addGuest({ login: "not a login" }),
+      driver.changeGuest(guest, {}),
       driver.removeGuest(guest),
       driver.saveGuestLimits({}),
     ]);
@@ -144,7 +220,7 @@ describe("settings without guests in app.json", () => {
     );
 
     // ASSERT
-    expect(texts).toEqual([nothing, nothing, nothing, nothing]);
+    expect(texts).toEqual([nothing, nothing, nothing, nothing, nothing]);
     expect(driver.listCommits()).toEqual([]);
   });
 
