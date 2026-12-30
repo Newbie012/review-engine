@@ -352,9 +352,7 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
   });
 
   github.get(`${REPOSITORY}/tarball/HEAD`, async (c) => {
-    return toName(c) === app.repository
-      ? c.body(await files.pack(), 200, { "content-type": "application/x-gzip" })
-      : toNotFound(c);
+    return toName(c) === app.repository ? await files.pack() : toNotFound(c);
   });
 
   github.put(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
@@ -731,12 +729,12 @@ class HomeFiles {
     return Object.fromEntries(await Promise.all(trees));
   }
 
-  async pack(): Promise<ReadableStream> {
+  async pack(): Promise<Response> {
     const top = `${app.repository.replace("/", "-")}-${HOME_COMMIT}`;
 
     const files = [...this.state.homeFiles].map(([path, text]) => {
-      const body = new TextEncoder().encode(text);
-      return { header: { name: `${top}/${path}`, size: body.length, type: "file" as const }, body };
+      const size = new TextEncoder().encode(text).length;
+      return { header: { name: `${top}/${path}`, size, type: "file" as const }, body: text };
     });
 
     const folders = files.flatMap(({ header: { name } }) => {
@@ -747,9 +745,8 @@ class HomeFiles {
       return { header: { name, size: 0, type: "directory" as const } };
     });
 
-    return new Blob([await packTar([...entries, ...files])])
-      .stream()
-      .pipeThrough(new CompressionStream("gzip"));
+    const { body } = new Response(await packTar([...entries, ...files]));
+    return new Response(body?.pipeThrough(new CompressionStream("gzip")));
   }
 
   private async readTree(path: string): Promise<TreeObject | null> {

@@ -117,13 +117,12 @@ export class HomeRepository {
     const { data } = await this.github.rest.repos.downloadTarballArchive({
       ...this.name,
       ref: "HEAD",
+      request: { parseSuccessResponseBody: false },
     });
 
-    const archive = new Blob([data as ArrayBuffer])
-      .stream()
-      .pipeThrough(new DecompressionStream("gzip"));
+    const archive = data as ReadableStream<BufferSource>;
 
-    const files = await unpackTar(archive, {
+    const files = await unpackTar(archive.pipeThrough(new DecompressionStream("gzip")), {
       filter: ({ name, type }) => type === "file" && name.split("/")[1] === METRICS,
     });
 
