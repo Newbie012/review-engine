@@ -2,6 +2,8 @@ import { unpackTar } from "modern-tar";
 import { type App, type Octokit, RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { MEMORY, METRICS, SETTINGS, toMemoryPath } from "../settings/paths.ts";
+import { hasFeature } from "../settings/features.ts";
+import { findGuests, type Guest, type GuestLimits, type Guests } from "../settings/guests.ts";
 import { isOptedIn } from "../settings/people.ts";
 import type { RepositoryRole, Role } from "../settings/roles.ts";
 import type { Approval, Person, Settings, SettingsFile } from "../settings/settings.ts";
@@ -35,6 +37,12 @@ type SettingsChange = {
   change: (settings: SettingsFile) => SettingsFile;
 };
 
+type GuestsChange = {
+  message: string;
+  person: Person;
+  change: (guests: Guests) => Partial<Guests>;
+};
+
 type ReviewStart = {
   owner: string;
   repository: string;
@@ -56,16 +64,20 @@ export class HomeRepository {
   readonly github: Octokit;
   private readonly address: string;
   private readonly name: RepositoryName;
+  private readonly hasGuests: boolean;
 
-  private constructor(github: Octokit, home: string) {
+  private constructor(github: Octokit, appInfo: AppInfo) {
+    const { repository: home } = appInfo;
     this.github = github;
     this.address = `https://github.com/${home}`;
     this.name = splitName(home);
+    this.hasGuests = hasFeature(appInfo, "guests");
   }
 
-  static async open(app: App, { repository: home }: AppInfo): Promise<HomeRepository> {
-    const { data } = await app.octokit.rest.apps.getRepoInstallation(splitName(home));
-    return new HomeRepository(await openInstallation(app, data.id), home);
+  static async open(app: App, appInfo: AppInfo): Promise<HomeRepository> {
+    const name = splitName(appInfo.repository);
+    const { data } = await app.octokit.rest.apps.getRepoInstallation(name);
+    return new HomeRepository(await openInstallation(app, data.id), appInfo);
   }
 
   async startReview(inputs: ReviewStart) {
@@ -194,7 +206,13 @@ export class HomeRepository {
         const everyone = settings.approved ?? [];
         const others = everyone.filter(({ id }) => id !== approved.id);
         const current = everyone.find(({ id }) => id === approved.id);
-        const added = { ...settings, approved: [...others, { ...current, ...approved }] };
+        const added = {
+          ...settings,
+          approved: [...others, { ...current, ...approved }],
+          ...(this.hasGuests &&
+            settings.guests && { guests: removeFromGuests(settings.guests, approved) }),
+        };
+
         return current === undefined ? changeOptIn(added, approved, true) : added;
       },
     });
@@ -226,6 +244,53 @@ export class HomeRepository {
         ...settings,
         approved: settings.approved?.filter(({ id }) => id !== approved.id),
         optedIn: settings.optedIn?.filter(({ id }) => id !== approved.id),
+      }),
+    });
+  }
+
+  async addGuest(guest: Guest, person: Person) {
+    await this.changeGuests({
+      message: `Add ${guest.login} as a guest`,
+      person,
+      change: ({ people }) => ({
+        people: people.some(({ id }) => id === guest.id) ? people : [...people, guest],
+      }),
+    });
+  }
+
+  async changeGuest(guest: Guest, person: Person) {
+    await this.changeGuests({
+      message: `Change ${guest.login} as a guest`,
+      person,
+      change: ({ people }) => ({
+        people: people.map((one) => (one.id === guest.id ? guest : one)),
+      }),
+    });
+  }
+
+  async removeGuest(guest: Person, person: Person) {
+    await this.changeGuests({
+      message: `Remove ${guest.login} from the guests`,
+      person,
+      change: ({ people }) => removeFromGuests({ people }, guest),
+    });
+  }
+
+  async saveGuestLimits(limits: GuestLimits, person: Person) {
+    await this.changeGuests({
+      message: "Change the limits for guests",
+      person,
+      change: () => limits,
+    });
+  }
+
+  private async changeGuests({ message, person, change }: GuestsChange) {
+    await this.changeSettings({
+      message,
+      person,
+      change: (settings) => ({
+        ...settings,
+        guests: { ...settings.guests, ...change(findGuests(settings)) },
       }),
     });
   }
@@ -303,6 +368,11 @@ export class HomeRepository {
       },
     });
   }
+}
+
+function removeFromGuests(guests: Partial<Guests>, { id }: Person): Partial<Guests> {
+  const { people = [] } = guests;
+  return { ...guests, people: people.filter((guest) => guest.id !== id) };
 }
 
 function changeOptIn(settings: SettingsFile, person: Person, isOn: boolean): SettingsFile {

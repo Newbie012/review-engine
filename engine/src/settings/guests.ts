@@ -54,6 +54,19 @@ export function toDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+export function readGuestTerms(value: unknown): GuestTerms | null {
+  const { lastDay, limit } = Object(value);
+  const isValid =
+    (lastDay === undefined || isDay(lastDay)) && (limit === undefined || isRate(limit));
+  return isValid ? { lastDay, limit } : null;
+}
+
+export function readGuestLimits(value: unknown): GuestLimits | null {
+  const { perPull, perGuest, together } = Object(value);
+  const isValid = isCount(perPull) && isRate(perGuest) && isRate(together);
+  return isValid ? { perPull, perGuest, together } : null;
+}
+
 export function isRate(value: unknown): value is Rate {
   const { count, unit } = Object(value);
   return isCount(count) && UNITS.includes(unit);

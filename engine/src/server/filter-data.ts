@@ -1,3 +1,6 @@
+import type { AppInfo } from "../settings/app-info.ts";
+import { hasFeature } from "../settings/features.ts";
+import { findGuests } from "../settings/guests.ts";
 import { type Action, can, type Role } from "../settings/roles.ts";
 import type { ActiveRun, HomeData, PastRun } from "./dashboard-data.ts";
 import { filterMemories } from "./filter-memories.ts";
@@ -8,9 +11,10 @@ type Unfiltered = {
   login: string;
   isAdmin: boolean;
   roles: Map<string, Role>;
+  appInfo: AppInfo;
 };
 
-export function filterData({ data, activeRuns, login, isAdmin, roles }: Unfiltered) {
+export function filterData({ data, activeRuns, login, isAdmin, roles, appInfo }: Unfiltered) {
   const everywhere = isAdmin ? "admin" : null;
   const { settings, runs, memories } = data;
 
@@ -22,6 +26,10 @@ export function filterData({ data, activeRuns, login, isAdmin, roles }: Unfilter
       }),
       approved: can(everywhere, "approve people") ? settings.approved : undefined,
       optedIn: can(everywhere, "approve people") ? settings.optedIn : undefined,
+      guests:
+        hasFeature(appInfo, "guests") && can(everywhere, "approve people")
+          ? findGuests(settings)
+          : undefined,
     },
     runs: runs
       .filter(({ repository }) => canIn(repository, "see reviews"))

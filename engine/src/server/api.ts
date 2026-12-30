@@ -2,6 +2,9 @@ import { type Context, Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { type Octokit, RequestError } from "octokit";
+import { hasFeature } from "../settings/features.ts";
+import { findGuests, readGuestLimits, readGuestTerms } from "../settings/guests.ts";
+import { isAllowedIn } from "../settings/people.ts";
 import { type Action, isRole } from "../settings/roles.ts";
 import { type Person, readChanges } from "../settings/settings.ts";
 import type { Memory } from "./dashboard-data.ts";
@@ -20,6 +23,13 @@ const checkOptIn = checkBody(readOptIn, "It's either on or off.");
 const NOT_A_LOGIN = "This isn't a GitHub username.";
 const checkPerson = checkBody(readLogin, NOT_A_LOGIN);
 const checkLogin = validator("param", (value) => readLogin(value) ?? refuse(NOT_A_LOGIN));
+
+const checkGuest = checkBody(
+  readNewGuest,
+  "This isn't a GitHub username, or the last day isn't a date.",
+);
+const checkTerms = checkBody(readGuestTerms, "This last day or limit makes no sense.");
+const checkGuestLimits = checkBody(readGuestLimits, "One of these limits makes no sense.");
 
 export type Api = typeof api;
 
@@ -82,6 +92,42 @@ export const api = new Hono<AppEnv>()
     await home.removeApproval(approved, person);
     return c.json({});
   })
+  .use("/guests/*", async (c, next) => {
+    return hasFeature(c.get("appInfo"), "guests") ? next() : c.notFound();
+  })
+  .post("/guests/people", checkGuest, async (c) => {
+    const { person, home, github } = openShared(c, "approve people");
+    const { login, lastDay } = c.req.valid("json");
+    const guest = await findUser(github, login);
+    const { appInfo, settings } = c.get("insider");
+
+    if (isAllowedIn(guest, { appInfo, settings })) {
+      return refuse(`${guest.login} is under People already, so they can't be a guest too.`);
+    }
+
+    if (findGuests(await home.readSettings()).people.some(({ id }) => id === guest.id)) {
+      return refuse(`${guest.login} is a guest already.`);
+    }
+
+    await home.addGuest({ ...guest, lastDay }, person);
+    return c.json({}, 201);
+  })
+  .put("/guests/people/:id", checkTerms, async (c) => {
+    const { person, home, guest } = await openGuest(c);
+    const { login, id } = guest;
+    await home.changeGuest({ login, id, ...c.req.valid("json") }, person);
+    return c.json({});
+  })
+  .delete("/guests/people/:id", async (c) => {
+    const { person, home, guest } = await openGuest(c);
+    await home.removeGuest(guest, person);
+    return c.json({});
+  })
+  .put("/guests/limits", checkGuestLimits, async (c) => {
+    const { person, home } = openShared(c, "approve people");
+    await home.saveGuestLimits(c.req.valid("json"), person);
+    return c.json({});
+  })
   .put("/memory", checkMemory, async (c) => {
     const { person, home } = openShared(c, "change the shared memory");
     await home.saveMemory({ name: "organization", memory: c.req.valid("json"), person });
@@ -117,6 +163,18 @@ async function openApproval(c: Context<AppEnv>) {
   return { person, home, approved };
 }
 
+async function openGuest(c: Context<AppEnv>) {
+  const { person, home } = openShared(c, "approve people");
+  const { people } = findGuests(await home.readSettings());
+  const guest = people.find(({ id }) => id === Number(c.req.param("id")));
+
+  if (guest === undefined) {
+    throw new HTTPException(404, { message: "This person isn't a guest." });
+  }
+
+  return { person, home, guest };
+}
+
 async function openRepository(c: Context<AppEnv>, action: Action) {
   const insider = c.get("insider");
   const repository = `${c.req.param("owner")}/${c.req.param("name")}`;
@@ -141,6 +199,12 @@ function checkBody<T>(read: (value: unknown) => T | null, message: string) {
 function readLogin(value: unknown): { login: string } | null {
   const { login } = Object(value);
   return typeof login === "string" && /^[\w-]+$/.test(login) ? { login } : null;
+}
+
+function readNewGuest(value: unknown): { login: string; lastDay?: string | undefined } | null {
+  const person = readLogin(value);
+  const terms = readGuestTerms(value);
+  return person === null || terms === null ? null : { ...person, lastDay: terms.lastDay };
 }
 
 function readRoleChange(value: unknown): RoleChange | null {

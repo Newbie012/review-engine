@@ -152,7 +152,14 @@ export class Insider {
       roles: Object.fromEntries(roles),
       repositories,
       openPulls,
-      ...filterData({ data, activeRuns, login: this.person.login, isAdmin: this.isAdmin, roles }),
+      ...filterData({
+        data,
+        activeRuns,
+        login: this.person.login,
+        isAdmin: this.isAdmin,
+        roles,
+        appInfo: this.appInfo,
+      }),
     };
   }
 
