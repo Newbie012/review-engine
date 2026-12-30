@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import type { DashboardData } from "../../server/dashboard-data.ts";
 import { readApp, readCandidates, readDashboard, readPreparation, SignedOutError } from "@/lib/api";
 import { shortenName } from "@/lib/format";
 import { clearLastDashboard, readLastDashboard, saveLastDashboard } from "@/lib/last-dashboard";
 
+const DASHBOARD = ["dashboard"];
 const WHILE_REVIEWING = 10_000;
 const OTHERWISE = 60_000;
 
@@ -12,11 +14,11 @@ export type NamedDashboard = DashboardData & { sharedNames: string[]; isOld: boo
 async function loadDashboard(): Promise<NamedDashboard> {
   try {
     const dashboard = addNames(await readDashboard());
-    saveLastDashboard(dashboard);
+    saveLastDashboard(dashboard).catch(clearLastDashboard);
     return dashboard;
   } catch (error) {
     if (error instanceof SignedOutError) {
-      clearLastDashboard();
+      await clearLastDashboard();
     }
 
     throw error;
@@ -35,15 +37,29 @@ function findSharedNames(repositories: string[]): string[] {
 }
 
 export function useDashboardQuery() {
-  const { login } = useApp();
-
   return useQuery({
-    queryKey: ["dashboard"],
+    queryKey: DASHBOARD,
     queryFn: loadDashboard,
-    initialData: () => readLastDashboard(login),
     retry: (count, error) => !(error instanceof SignedOutError) && count < 2,
     refetchInterval: ({ state }) => (state.data?.activeRuns.length ? WHILE_REVIEWING : OTHERWISE),
   });
+}
+
+export function useLastDashboard() {
+  const client = useQueryClient();
+  const { login } = useApp();
+
+  useEffect(() => {
+    const show = async () => {
+      const last = await readLastDashboard(login);
+
+      if (client.getQueryState(DASHBOARD)?.status === "pending") {
+        client.setQueryData(DASHBOARD, last);
+      }
+    };
+
+    show().catch(clearLastDashboard);
+  }, [client, login]);
 }
 
 export function useAppQuery() {
@@ -96,6 +112,6 @@ export function useSave<T>(save: (value: T) => Promise<unknown>) {
 
   return useMutation({
     mutationFn: save,
-    onSuccess: () => client.invalidateQueries({ queryKey: ["dashboard"] }),
+    onSuccess: () => client.invalidateQueries({ queryKey: DASHBOARD }),
   });
 }

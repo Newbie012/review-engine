@@ -685,6 +685,18 @@ export class TestDriver {
     await this.browser.open(path);
   }
 
+  holdLastDashboard() {
+    this.getBrowser().holdCaches();
+  }
+
+  async releaseLastDashboard() {
+    await this.getBrowser().releaseCaches();
+  }
+
+  updateDashboard() {
+    this.getBrowser().updatePage();
+  }
+
   async waitForPage(text: string) {
     await this.getBrowser().waitForText(text);
   }

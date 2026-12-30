@@ -32,6 +32,21 @@ describe("the last dashboard", () => {
     expect(driver.listPageStatuses()).toEqual([]);
   });
 
+  it("should not replace the new one when the browser is slow to read it", async ({ driver }) => {
+    // ARRANGE
+    await openPulls(driver);
+    driver.createPull({ title: "Add a wish list" });
+    driver.holdLastDashboard();
+    await driver.openPage({ person: driver.admin, path: "/pulls" });
+
+    // ACT
+    await driver.releaseLastDashboard();
+
+    // ASSERT
+    expect(driver.readPage()).toContain("Add a wish list");
+    expect(driver.listPageStatuses()).toEqual([]);
+  });
+
   it.for(["/settings", "/memory"])(
     "should not be on %s, where people change things",
     async (path, { driver }) => {
@@ -72,6 +87,19 @@ describe("the last dashboard", () => {
 
     // ACT
     await driver.openPage({ person, path: "/pulls" });
+
+    // ASSERT
+    expect(driver.readPage()).toBe("Loading…");
+  });
+
+  it("should not be there after an update of the dashboard", async ({ driver }) => {
+    // ARRANGE
+    await openPulls(driver);
+    driver.updateDashboard();
+    driver.blockDashboard();
+
+    // ACT
+    await driver.openPage({ person: driver.admin, path: "/pulls" });
 
     // ASSERT
     expect(driver.readPage()).toBe("Loading…");

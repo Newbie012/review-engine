@@ -13,7 +13,7 @@ import { Shell } from "@/components/shell";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SignedOutError } from "@/lib/api";
-import { useAppQuery, useDashboardQuery } from "@/lib/dashboard";
+import { useAppQuery, useDashboardQuery, useLastDashboard } from "@/lib/dashboard";
 import { readSearch } from "@/lib/search";
 import { FindingsPage } from "@/pages/findings";
 import { MemoryPage } from "@/pages/memory";
@@ -106,6 +106,7 @@ function TabIcon({ logo, look, pictures }: TabIconProps) {
 
 function Dashboard({ router }: AppProps) {
   const { data, error, isFetching, refetch } = useDashboardQuery();
+  useLastDashboard();
 
   if (error instanceof SignedOutError) {
     return <SignInPage />;
