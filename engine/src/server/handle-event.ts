@@ -5,7 +5,7 @@ import { CommentReactions } from "./comment-reactions.ts";
 import { HomeRepository } from "./home-repository.ts";
 import { isAllowed } from "./is-allowed.ts";
 import { writeLog } from "./log.ts";
-import type { Apps } from "./open-app.ts";
+import { type Apps, openInstallation } from "./open-app.ts";
 import { findTrigger, type WebhookEvent } from "./trigger.ts";
 
 type ReceivedEvent = Apps & {
@@ -29,7 +29,7 @@ export async function handleEvent(received: ReceivedEvent): Promise<boolean> {
 
   const { owner, name } = event.repository;
   const { kind, number, repliesTo, askedBy } = trigger;
-  const github = await app.getInstallationOctokit(event.installation.id);
+  const github = await openInstallation(app, event.installation.id);
 
   if (repliesTo !== undefined) {
     const { data } = await github.rest.pulls.getReviewComment({

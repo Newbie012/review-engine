@@ -74,9 +74,23 @@ describe("dashboard data", () => {
     expect(activeRuns).toEqual([{ trigger: "review", ...pull, address: "https://run/1" }]);
   });
 
-  it("should still open after visits that broke off while GitHub was stuck", async ({ driver }) => {
+  it.for([
+    { name: "finding the home", route: "/installation" },
+    { name: "creating a token", route: "/access_tokens" },
+  ])("should still open after visits that broke off while $name", async ({ route }, { driver }) => {
     // ARRANGE
-    await driver.leaveWhileGitHubIsStuck({ count: 10 });
+    await driver.leaveWhileGitHubIsStuck({ count: 10, route });
+
+    // ACT
+    const { login } = await driver.readDashboard();
+
+    // ASSERT
+    expect(login).toBe(driver.admin.login);
+  });
+
+  it("should try again when GitHub doesn't know a new token yet", async ({ driver }) => {
+    // ARRANGE
+    driver.refuseNextToken();
 
     // ACT
     const { login } = await driver.readDashboard();

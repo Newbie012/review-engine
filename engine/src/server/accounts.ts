@@ -1,5 +1,6 @@
 import type { App, Octokit } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
+import { openInstallation } from "./open-app.ts";
 
 export function isInAccounts(login: string, { repository, accounts = [] }: AppInfo): boolean {
   const [owner = ""] = repository.split("/");
@@ -18,5 +19,5 @@ export async function openAccounts(app: App, appInfo: AppInfo): Promise<Octokit[
     return suspended_at === null && isInAccounts(login, appInfo);
   });
 
-  return Promise.all(opened.map(({ id }) => app.getInstallationOctokit(id)));
+  return Promise.all(opened.map(({ id }) => openInstallation(app, id)));
 }

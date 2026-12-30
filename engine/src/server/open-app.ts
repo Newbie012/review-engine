@@ -3,6 +3,8 @@ import type { Env } from "./env.ts";
 
 const GitHub = Octokit.defaults({ throttle: { enabled: false } });
 
+const NEVER_RETRY = [400, 403, 404, 410, 422, 451];
+
 export type AppSecrets = Omit<Env, "ASSETS">;
 
 export type Apps = { app: App; internalApp: App };
@@ -17,6 +19,11 @@ export function openApps(secrets: AppSecrets, isSplit: boolean): Apps {
   });
 
   return { app, internalApp: isSplit ? openInternalApp(secrets) : app };
+}
+
+export async function openInstallation({ octokit }: App, id: number): Promise<Octokit> {
+  const { data } = await octokit.rest.apps.createInstallationAccessToken({ installation_id: id });
+  return new GitHub({ auth: data.token, retry: { doNotRetry: NEVER_RETRY } });
 }
 
 function openInternalApp({ INTERNAL_APP_ID, INTERNAL_APP_PRIVATE_KEY }: AppSecrets): App {

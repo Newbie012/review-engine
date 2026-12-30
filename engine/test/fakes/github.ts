@@ -107,7 +107,8 @@ export class GitHubState {
   isStartBroken = false;
   eventsFailure: { status: number; headers: Record<string, string> } | undefined;
   personOnGitHub: PersonTestModel | undefined;
-  isStuck = false;
+  stuckRoute: string | undefined;
+  refusedTokens = 0;
   readonly suspendedAccounts: string[] = [];
   internalAppId: string | undefined;
   readonly closedFiles: string[] = [];
