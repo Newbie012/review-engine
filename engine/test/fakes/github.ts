@@ -106,6 +106,7 @@ export class GitHubState {
   readonly deliveryRequests: string[] = [];
   readonly reactionsByPeople: { commentId: number; login: string }[] = [];
   isStartBroken = false;
+  forbiddenPath: string | undefined;
   eventsFailure: { status: number; headers: Record<string, string> } | undefined;
   personOnGitHub: PersonTestModel | undefined;
   stuckRoute: string | undefined;
@@ -197,6 +198,12 @@ function addAccountRoutes(github: Hono, state: GitHubState) {
 
   github.use("/repos/:owner/:repo/*", async (c, next) => {
     return state.isHiddenFrom(c, toName(c)) ? toNotFound(c) : next();
+  });
+
+  github.use(async (c, next) => {
+    const { forbiddenPath } = state;
+    const isForbidden = forbiddenPath !== undefined && c.req.path.endsWith(forbiddenPath);
+    return isForbidden ? c.json({ message: "Forbidden" }, 403) : next();
   });
 
   github.get("/app/installations", (c) => {

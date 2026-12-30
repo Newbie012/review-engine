@@ -50,19 +50,26 @@ export class Insider {
 
   static async readDashboard(visit: Visit): Promise<DashboardData | null> {
     const opening = HomeRepository.open(visit.internalApp, visit.appInfo);
-    const entering = opening.then((home) => Insider.enter(visit, home));
     const mapping = mapInstalled(visit);
+    const reading = opening.then((home) => {
+      return Promise.all([home.readAll(), home.findActiveRuns()]);
+    });
 
-    const [insider, installed, data, activeRuns] = await Promise.all([
-      entering,
-      Promise.all([entering, mapping]).then(([insider, all]) => insider?.findInstalled(all)),
-      opening.then((home) => home.readAll()),
-      opening.then((home) => home.findActiveRuns()),
+    mapping.catch(() => {});
+    reading.catch(() => {});
+
+    const insider = await Insider.enter(visit, await opening);
+
+    if (insider === null) {
+      return null;
+    }
+
+    const [installed, [data, activeRuns]] = await Promise.all([
+      mapping.then((installed) => insider.findInstalled(installed)),
+      reading,
     ]);
 
-    return insider === null || installed === undefined
-      ? null
-      : insider.toDashboard({ ...installed, data, activeRuns });
+    return insider.toDashboard({ ...installed, data, activeRuns });
   }
 
   private static async enter(
