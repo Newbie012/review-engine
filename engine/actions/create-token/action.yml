@@ -26,7 +26,6 @@ runs:
         repositories: ${{ inputs.repository }}
         skip-token-revoke: true
         permission-contents: read
-        permission-issues: read
         permission-pull-requests: read
     - name: Check for submodules
       id: repository
@@ -81,5 +80,4 @@ runs:
         repositories: ${{ inputs.repository }},${{ steps.submodules.outputs.private-submodules }}
         skip-token-revoke: true
         permission-contents: read
-        permission-issues: read
         permission-pull-requests: read
