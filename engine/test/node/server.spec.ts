@@ -118,4 +118,15 @@ describe("server on Node", () => {
     // ASSERT
     expect(output).toContain("Set these first: WEBHOOK_SECRET, APP_CLIENT_ID.");
   });
+
+  it("should ask for the secrets of the home's own app when it has one", async ({ driver }) => {
+    // ARRANGE
+    await driver.startOnNode({ without: [], hasHomeApp: true });
+
+    // ACT
+    const output = await driver.readNodeOutput();
+
+    // ASSERT
+    expect(output).toContain("Set these first: HOME_APP_ID, HOME_APP_PRIVATE_KEY.");
+  });
 });

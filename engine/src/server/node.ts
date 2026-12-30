@@ -7,7 +7,7 @@ import { APP_INFO } from "../settings/paths.ts";
 import type { AppInfo } from "../settings/app-info.ts";
 import { EventPoller } from "./event-poller.ts";
 import { findEventSource } from "./event-source.ts";
-import { type AppSecrets, openApp } from "./open-app.ts";
+import { type AppSecrets, openApps } from "./open-app.ts";
 import { createServer } from "./server.ts";
 
 const SECRETS = [
@@ -18,10 +18,14 @@ const SECRETS = [
   "APP_CLIENT_SECRET",
 ];
 
+const HOME_SECRETS = ["HOME_APP_ID", "HOME_APP_PRIVATE_KEY"];
+
 const FOREVER = "public, max-age=31536000, immutable";
 const TIME_TO_FINISH = 3000;
 
-const missing = SECRETS.filter((name) => !process.env[name]);
+const appInfo: AppInfo = JSON.parse(readFileSync(APP_INFO, "utf8"));
+const needed = appInfo.hasHomeApp === true ? [...SECRETS, ...HOME_SECRETS] : SECRETS;
+const missing = needed.filter((name) => !process.env[name]);
 
 if (missing.length > 0) {
   throw new Error(`Set these first: ${missing.join(", ")}.`);
@@ -44,7 +48,6 @@ const assets = new Hono()
   );
 
 const env = { ...process.env, ASSETS: assets };
-const appInfo: AppInfo = JSON.parse(readFileSync(APP_INFO, "utf8"));
 const server = createServer(appInfo);
 
 const secrets: AppSecrets = {
@@ -53,11 +56,13 @@ const secrets: AppSecrets = {
   WEBHOOK_SECRET: process.env.WEBHOOK_SECRET ?? "",
   APP_CLIENT_ID: process.env.APP_CLIENT_ID ?? "",
   APP_CLIENT_SECRET: process.env.APP_CLIENT_SECRET ?? "",
+  HOME_APP_ID: process.env.HOME_APP_ID,
+  HOME_APP_PRIVATE_KEY: process.env.HOME_APP_PRIVATE_KEY,
 };
 
 const poller =
   findEventSource(appInfo) === "polling"
-    ? new EventPoller({ app: openApp(secrets), appInfo })
+    ? new EventPoller({ ...openApps(secrets, appInfo), appInfo })
     : undefined;
 
 const listening = serve(

@@ -25,6 +25,8 @@ export const appInfo = {
 
 export const HOME_COMMIT = "5ca1ab1e";
 
+const HOME_INSTALLATION = 2;
+
 export const app = { ...appInfo, bot: `${appInfo.name}[bot]` };
 
 type LabelEvent = { label: string; person: PersonTestModel };
@@ -86,8 +88,6 @@ type CollaboratorQuestion = { owner: string; repo: string; cursor?: string | nul
 
 type GraphQlQuestion = { query: string; variables: CollaboratorQuestion };
 
-type TokenQuestion = { state: GitHubState; c: Context; account: string };
-
 type NewReview = { body: string; comments: { path: string; line: number; body: string }[] };
 
 type NewStatus = { state: string; description: string; context: string };
@@ -109,6 +109,7 @@ export class GitHubState {
   personOnGitHub: PersonTestModel | undefined;
   isStuck = false;
   readonly suspendedAccounts: string[] = [];
+  homeAppId: string | undefined;
   readonly closedFiles: string[] = [];
   engineAddress: string | null = null;
   stuckRequests = 0;
@@ -135,6 +136,17 @@ export class GitHubState {
 
   findInstallation(account: string): number {
     return this.listAccounts().indexOf(account) + 5;
+  }
+
+  isHiddenFrom(c: Context, repository: string): boolean {
+    const [, id] = /installation-(\d+)$/.exec(c.req.header("authorization") ?? "") ?? [];
+    const isHomeOfItsOwnApp = this.homeAppId !== undefined && repository === app.home;
+
+    const installation = isHomeOfItsOwnApp
+      ? HOME_INSTALLATION
+      : this.findInstallation(toOwner(repository));
+
+    return id !== undefined && Number(id) !== installation;
   }
 
   findPull({ repository, number }: PullNameTestModel): PullState | undefined {
@@ -179,9 +191,8 @@ export function createFakeGitHub(state: GitHubState): Hono {
 function addAccountRoutes(github: Hono, state: GitHubState) {
   const expiry = "2999-01-01T00:00:00Z";
 
-  github.use("/repos/:owner/*", async (c, next) => {
-    const isOther = isTokenOfOther({ state, c, account: c.req.param("owner") });
-    return isOther ? toNotFound(c) : next();
+  github.use("/repos/:owner/:repo/*", async (c, next) => {
+    return state.isHiddenFrom(c, toName(c)) ? toNotFound(c) : next();
   });
 
   github.get("/app/installations", (c) => {
@@ -197,6 +208,10 @@ function addAccountRoutes(github: Hono, state: GitHubState) {
   });
 
   github.post("/app/installations/:id/access_tokens", (c) => {
+    if (Number(c.req.param("id")) === HOME_INSTALLATION) {
+      return c.json({ token: `installation-${HOME_INSTALLATION}`, expires_at: expiry }, 201);
+    }
+
     const account = state.listAccounts().find((login) => {
       return state.findInstallation(login) === Number(c.req.param("id"));
     });
@@ -224,14 +239,19 @@ function addAccountRoutes(github: Hono, state: GitHubState) {
 
   github.get("/installation/repositories", (c) => {
     const repositories = state.repositories
-      .filter(({ name, hasApp }) => hasApp && !isTokenOfOther({ state, c, account: toOwner(name) }))
+      .filter(({ name, hasApp }) => hasApp && !state.isHiddenFrom(c, name))
       .map(({ name, isArchived }) => ({ full_name: name, archived: isArchived }));
 
     return c.json({ total_count: repositories.length, repositories });
   });
 
   github.get(`${REPOSITORY}/installation`, (c) => {
-    return c.json({ id: state.findInstallation(c.req.param("owner")) });
+    if (state.homeAppId === undefined) {
+      return c.json({ id: state.findInstallation(c.req.param("owner")) });
+    }
+
+    const isHomeApp = readAppId(c) === state.homeAppId;
+    return isHomeApp ? c.json({ id: HOME_INSTALLATION }) : toNotFound(c);
   });
 
   github.get(`${REPOSITORY}/collaborators/:login/permission`, (c) => {
@@ -289,12 +309,12 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
     const { query, variables } = await c.req.json<GraphQlQuestion>();
 
     if (query.includes("collaborators")) {
-      return isTokenOfOther({ state, c, account: variables.owner })
+      return state.isHiddenFrom(c, `${variables.owner}/${variables.repo}`)
         ? toNotFound(c)
         : c.json({ data: { repository: readCollaborators(state, variables) } });
     }
 
-    if (isTokenOfOther({ state, c, account: toOwner(app.home) })) {
+    if (state.isHiddenFrom(c, app.home)) {
       return toNotFound(c);
     }
 
@@ -620,9 +640,9 @@ function readCollaborators(state: GitHubState, { owner, repo, cursor }: Collabor
   };
 }
 
-function isTokenOfOther({ state, c, account }: TokenQuestion): boolean {
-  const [, id] = /installation-(\d+)$/.exec(c.req.header("authorization") ?? "") ?? [];
-  return id !== undefined && Number(id) !== state.findInstallation(account);
+function readAppId(c: Context): string {
+  const [, claims = ""] = (c.req.header("authorization") ?? "").split(".");
+  return String(JSON.parse(atob(claims.replaceAll("-", "+").replaceAll("_", "/"))).iss);
 }
 
 function toOwner(repository: string): string {

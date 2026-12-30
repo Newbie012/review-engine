@@ -2,6 +2,7 @@ import { type App, RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
 import { handleEvent } from "./handle-event.ts";
 import { writeLog } from "./log.ts";
+import type { Apps } from "./open-app.ts";
 import { canStartRun } from "./trigger.ts";
 
 const PAUSE = 10_000;
@@ -13,10 +14,11 @@ type Delivery = { id: string; delivered_at: string; event: string; action: strin
 
 type Page = { deliveries: Delivery[]; next: string | undefined };
 
-type Poller = { app: App; appInfo: AppInfo };
+type Poller = Apps & { appInfo: AppInfo };
 
 export class EventPoller {
   private readonly app: App;
+  private readonly homeApp: App;
   private readonly appInfo: AppInfo;
   private readonly handled = new Map<string, number>();
   private readonly failures = new Map<string, number>();
@@ -24,8 +26,9 @@ export class EventPoller {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private isStopped = false;
 
-  constructor({ app, appInfo }: Poller) {
+  constructor({ app, homeApp, appInfo }: Poller) {
     this.app = app;
+    this.homeApp = homeApp;
     this.appInfo = appInfo;
   }
 
@@ -100,8 +103,8 @@ export class EventPoller {
           request: { retries: 0 },
         });
 
-        const { app, appInfo } = this;
-        await handleEvent({ app, appInfo, name, event: data.request.payload, since });
+        const { app, homeApp, appInfo } = this;
+        await handleEvent({ app, homeApp, appInfo, name, event: data.request.payload, since });
       }
     } catch (error) {
       const failures = (this.failures.get(id) ?? 0) + 1;
