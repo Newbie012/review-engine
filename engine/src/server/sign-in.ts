@@ -38,9 +38,13 @@ export const requireInsider: MiddlewareHandler<AppEnv> = async (c, next) => {
 };
 
 export async function findInsider(c: Context<AppEnv>): Promise<Insider | null> {
-  const session = await readCookie<Person>(c, "session");
+  const person = await findPerson(c);
+  return person === null ? null : checkApproval(c, person);
+}
 
-  return session === null ? null : checkApproval(c, { login: session.login, id: session.id });
+export async function findPerson(c: Context<AppEnv>): Promise<Person | null> {
+  const session = await readCookie<Person>(c, "session");
+  return session === null ? null : { login: session.login, id: session.id };
 }
 
 async function checkApproval(c: Context<AppEnv>, person: Person): Promise<Insider | null> {

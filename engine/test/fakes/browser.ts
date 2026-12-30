@@ -5,15 +5,19 @@ import type { FieldTestModel } from "../glossary.ts";
 
 const PRESSABLE = ["button", "tab", "switch", "link", "combobox"];
 const QUIET_ROUNDS = 3;
+const PATIENCE = 4500;
 
 export class Browser {
   private readonly keyboard = userEvent.setup();
   private dashboard: ReturnType<typeof openDashboard> | undefined;
   private waiting = 0;
 
+  constructor() {
+    localStorage.clear();
+  }
+
   async open(path: string) {
     history.replaceState(null, "", path);
-    localStorage.clear();
     window.scrollTo = () => {};
     const element = document.createElement("div");
     document.body.replaceChildren(element);
@@ -37,6 +41,10 @@ export class Browser {
     } finally {
       this.waiting -= 1;
     }
+  }
+
+  async waitForText(text: string) {
+    await screen.findByText(text, {}, { timeout: PATIENCE });
   }
 
   async press(name: string) {

@@ -105,17 +105,17 @@ function TabIcon({ logo, look, pictures }: TabIconProps) {
 }
 
 function Dashboard({ router }: AppProps) {
-  const { data, error, refetch } = useDashboardQuery();
+  const { data, error, isFetching, refetch } = useDashboardQuery();
 
   if (error instanceof SignedOutError) {
     return <SignInPage />;
   }
 
-  if (data !== undefined) {
-    return <RouterProvider router={router} />;
+  if (data === undefined || (data.isOld && error !== null)) {
+    return <Waiting error={isFetching ? null : error} onRetry={refetch} />;
   }
 
-  return <Waiting error={error} onRetry={refetch} />;
+  return <RouterProvider router={router} />;
 }
 
 type WaitingProps = { error: Error | null; onRetry: () => void };
