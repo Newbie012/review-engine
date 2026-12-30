@@ -2,7 +2,7 @@
 
 It proves bugs by running tests, so it needs whatever those tests need: the right Go version, installed packages, a database. Put those steps in the repository itself, in `.github/prepare-review/action.yml`. They run before each review, like the steps you would write before Claude in a workflow, and can use any action. The PR's code is in `pr/`.
 
-The file is read from the default branch. So a PR can't change how its own review is prepared, and a change to the file counts after the merge. The steps run on the machine of the review and can read the home, so let only people you trust merge there.
+The file is read from the default branch. So a PR can't change how its own review is prepared, and a change to the file counts after the merge. The steps run on the machine of the review, which has the key for Claude, so let only people you trust merge there.
 
 ```yaml
 # .github/prepare-review/action.yml

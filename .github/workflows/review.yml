@@ -146,12 +146,34 @@ jobs:
           PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
           PASSWORD: ${{ secrets.ANTHROPIC_API_KEY || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TOKEN: ${{ steps.read-token.outputs.token }}
+      - name: Pack files
+        if: steps.lock.outputs.keys != ''
+        run: |
+          jq '{defaults, repositories: (.repositories | with_entries(select(.key == env.REPOSITORY)))}' settings.json > own.json
+          mv own.json settings.json
+          files=(app.json settings.json engine/actions engine/src/review engine/src/settings)
+          for name in organization "$REPOSITORY" "contributors/$AUTHOR"; do
+            [ ! -f "memory/$name.md" ] || files+=("memory/$name.md")
+          done
+          tar -czf files.tar.gz "${files[@]}"
+        env:
+          AUTHOR: ${{ steps.start.outputs.author }}
+      - name: Upload files
+        if: steps.lock.outputs.keys != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files
+          path: files.tar.gz
+          overwrite: true
+          retention-days: 1
 
   review:
     needs: start
     if: needs.start.outputs.is-fork == 'false' && contains(fromJSON('["review", "reply", "learn"]'), needs.start.outputs.mode)
     runs-on: ubuntu-latest
     timeout-minutes: 85
+    permissions: {}
     concurrency:
       group: ${{ inputs.owner }}/${{ inputs.repository }}#${{ inputs.number }}
       cancel-in-progress: ${{ needs.start.outputs.mode == 'review' }}
@@ -160,21 +182,14 @@ jobs:
       is-answered: ${{ steps.answer.outputs.is-answered }}
       usage: ${{ steps.usage.outputs.usage }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /app.json
-            /engine/actions/
-            /engine/src/review/
-            /engine/src/settings/
-            /memory/${{ env.REPOSITORY }}.md
-            /memory/contributors/${{ needs.start.outputs.author }}.md
-            /memory/organization.md
-            /settings.json
-      - *get-engine
-      - *place-engine
+          name: files
+      - name: Unpack files
+        run: |
+          tar -xzf files.tar.gz
+          rm files.tar.gz
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -213,9 +228,9 @@ jobs:
           APP_SLUG: ${{ needs.start.outputs.app-slug }}
           COMMENTED_AT: ${{ inputs.commented-at }}
           GH_TOKEN: ${{ steps.keys.outputs.read-token }}
-      - name: Remove private data
+      - name: Create git repository
         run: |
-          rm -rf .git settings.json
+          rm settings.json
           git init --quiet
           git remote add origin "https://github.com/$REPOSITORY"
 
