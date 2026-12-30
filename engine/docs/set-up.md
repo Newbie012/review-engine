@@ -88,7 +88,7 @@ The server starts runs and saves settings in the home, so its app needs write ac
 
 1. It can read and write actions and contents, and needs no webhook, no events and no callback URL.
 2. Install it only on the home.
-3. Give the server its ID and its key too, as `HOME_APP_ID` and `HOME_APP_PRIVATE_KEY`. The workflow doesn't need them. For Cloudflare, put the ID in `secrets.env`, and then the key from the second app's `home-key.pem`:
+3. Give the server its ID and its key too, as `HOME_APP_ID` and `HOME_APP_PRIVATE_KEY`. The workflow doesn't need them. Put the ID in `secrets.env`, and then the key from the second app's `home-key.pem`, on one line:
 
    ```sh
    openssl pkcs8 -topk8 -nocrypt -in home-key.pem | awk 'BEGIN { printf "\nHOME_APP_PRIVATE_KEY=" } { printf "%s\\n", $0 } END { print "" }' >> secrets.env
