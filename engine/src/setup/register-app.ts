@@ -67,7 +67,7 @@ function buildForm(owner: string, state: string): string {
     default_permissions: {
       actions: "write",
       contents: "write",
-      issues: "write",
+      issues: "read",
       pull_requests: "write",
       statuses: "write",
     },

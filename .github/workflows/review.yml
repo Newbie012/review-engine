@@ -116,7 +116,6 @@ jobs:
           owner: ${{ inputs.owner }}
           repositories: ${{ inputs.repository }}
           permission-contents: read
-          permission-issues: write
           permission-metadata: read
           permission-pull-requests: write
           permission-statuses: write
@@ -343,7 +342,6 @@ jobs:
           owner: ${{ inputs.owner }}
           repositories: ${{ inputs.repository }}
           permission-contents: ${{ needs.start.outputs.code-access }}
-          permission-issues: write
           permission-pull-requests: write
           permission-statuses: write
       - if: env.MODE == 'review' || env.MODE == 'reply'

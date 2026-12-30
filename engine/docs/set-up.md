@@ -72,7 +72,7 @@ Cloudflare keeps the secrets, so delete `secrets.env` after that. Later deploys 
 `pnpm run setup` does all of this. To do it yourself, create the app in the settings of the organization on GitHub:
 
 1. The webhook goes to the address in `site`, with a secret. The callback URL is that address with `/signed-in` after it.
-2. The app can read and write actions, commit statuses, contents, issues and pull requests.
+2. The app can read and write actions, commit statuses, contents and pull requests, and read issues. GitHub only sends comments on PRs to an app that can read issues.
 3. It gets the events `Pull request`, `Issue comment` and `Pull request review comment`.
 4. Put `APP_ID`, `WEBHOOK_SECRET`, `APP_CLIENT_ID` and `APP_CLIENT_SECRET` in `secrets.env`, each as `NAME=value` on its own line. Then add the private key from `key.pem`, on one line and in the format that Cloudflare needs:
 
