@@ -5,14 +5,14 @@ import { isAdmin, isAllowedIn, isOptedIn, listAdmins } from "../settings/people.
 import { type Action, can, type Role } from "../settings/roles.ts";
 import type { Person, SettingsFile } from "../settings/settings.ts";
 import { openAccounts } from "./accounts.ts";
-import type { Candidate, DashboardData, OpenPull } from "./dashboard-data.ts";
+import type { ActiveRun, Candidate, DashboardData, HomeData, OpenPull } from "./dashboard-data.ts";
 import { filterData } from "./filter-data.ts";
 import { findRole } from "./find-role.ts";
 import { HomeRepository } from "./home-repository.ts";
 import { findCandidates } from "./find-candidates.ts";
 import type { Apps } from "./open-app.ts";
 
-type Visit = Apps & { appInfo: AppInfo; person: Person };
+export type Visit = Apps & { appInfo: AppInfo; person: Person };
 
 type InsiderParts = Omit<Visit, "internalApp"> & {
   home: HomeRepository;
@@ -21,11 +21,19 @@ type InsiderParts = Omit<Visit, "internalApp"> & {
 
 type Installed = { github: Octokit; isArchived: boolean };
 
+type AppParts = { app: App; appInfo: AppInfo };
+
+type InstalledData = Pick<DashboardData, "repositories" | "openPulls"> & {
+  roles: Map<string, Role>;
+};
+
+type DashboardParts = InstalledData & { data: HomeData; activeRuns: ActiveRun[] };
+
 export class Insider {
   readonly person: Person;
   readonly appInfo: AppInfo;
   readonly settings: SettingsFile;
-  private readonly app: App;
+  readonly app: App;
   private readonly home: HomeRepository;
 
   private constructor({ app, appInfo, person, home, settings }: InsiderParts) {
@@ -36,8 +44,38 @@ export class Insider {
     this.settings = settings;
   }
 
-  static async find({ app, internalApp, appInfo, person }: Visit): Promise<Insider | null> {
-    const home = await HomeRepository.open(internalApp, appInfo);
+  static async find(visit: Visit): Promise<Insider | null> {
+    return Insider.enter(visit, await HomeRepository.open(visit.internalApp, visit.appInfo));
+  }
+
+  static async readDashboard(visit: Visit): Promise<DashboardData | null> {
+    const opening = HomeRepository.open(visit.internalApp, visit.appInfo);
+    const mapping = mapInstalled(visit);
+    const reading = opening.then((home) => {
+      return Promise.all([home.readAll(), home.findActiveRuns()]);
+    });
+
+    mapping.catch(() => {});
+    reading.catch(() => {});
+
+    const insider = await Insider.enter(visit, await opening);
+
+    if (insider === null) {
+      return null;
+    }
+
+    const [installed, [data, activeRuns]] = await Promise.all([
+      mapping.then((installed) => insider.findInstalled(installed)),
+      reading,
+    ]);
+
+    return insider.toDashboard({ ...installed, data, activeRuns });
+  }
+
+  private static async enter(
+    { app, appInfo, person }: Visit,
+    home: HomeRepository,
+  ): Promise<Insider | null> {
     const settings = await home.readSettings();
 
     return isAllowedIn(person, { appInfo, settings })
@@ -59,7 +97,7 @@ export class Insider {
   }
 
   async openRepository(repository: string, action: Action) {
-    const github = (await this.mapInstalled()).get(repository)?.github;
+    const github = (await mapInstalled(this)).get(repository)?.github;
     const role = github === undefined ? null : await this.findRole(github, repository);
 
     if (github === undefined || role === null) {
@@ -74,7 +112,7 @@ export class Insider {
 
   async listCandidates(): Promise<Candidate[]> {
     requireRole(this.isAdmin ? "admin" : null, "approve people");
-    const installed = await this.mapInstalled();
+    const installed = await mapInstalled(this);
 
     const people = await Promise.all(
       [...installed].map(([repository, { github }]) => findCandidates(github, repository)),
@@ -83,19 +121,28 @@ export class Insider {
     return [...new Map(people.flat().map((person) => [person.id, person])).values()];
   }
 
-  async readDashboard(): Promise<DashboardData> {
-    const installed = await this.mapInstalled();
+  private async findInstalled(installed: Map<string, Installed>): Promise<InstalledData> {
     const roles = await this.findRoles(installed);
     const active = [...installed].filter(([repository, { isArchived }]) => {
       return roles.has(repository) && !isArchived;
     });
 
-    const [data, activeRuns, openPulls] = await Promise.all([
-      this.home.readAll(),
-      this.home.findActiveRuns(),
-      findOpenPulls(active.map(([repository, { github }]) => [repository, github])),
-    ]);
+    return {
+      roles,
+      repositories: active.map(([repository]) => repository),
+      openPulls: await findOpenPulls(
+        active.map(([repository, { github }]) => [repository, github]),
+      ),
+    };
+  }
 
+  private toDashboard({
+    roles,
+    repositories,
+    openPulls,
+    data,
+    activeRuns,
+  }: DashboardParts): DashboardData {
     return {
       login: this.person.login,
       home: this.appInfo.repository,
@@ -103,7 +150,7 @@ export class Insider {
       isAdmin: this.isAdmin,
       isOptedIn: isOptedIn(this.person, this.settings),
       roles: Object.fromEntries(roles),
-      repositories: active.map(([repository]) => repository),
+      repositories,
       openPulls,
       ...filterData({ data, activeRuns, login: this.person.login, isAdmin: this.isAdmin, roles }),
     };
@@ -124,25 +171,25 @@ export class Insider {
     const { person, appInfo, settings } = this;
     return findRole({ github, person, appInfo, settings, repository });
   }
+}
 
-  private async mapInstalled(): Promise<Map<string, Installed>> {
-    const accounts = await openAccounts(this.app, this.appInfo);
+async function mapInstalled({ app, appInfo }: AppParts): Promise<Map<string, Installed>> {
+  const accounts = await openAccounts(app, appInfo);
 
-    const installed = await Promise.all(
-      accounts.map(async (github) => {
-        const repositories = await github.paginate(
-          github.rest.apps.listReposAccessibleToInstallation,
-          { per_page: 100 },
-        );
+  const installed = await Promise.all(
+    accounts.map(async (github) => {
+      const repositories = await github.paginate(
+        github.rest.apps.listReposAccessibleToInstallation,
+        { per_page: 100 },
+      );
 
-        return repositories.map(({ full_name, archived }) => {
-          return [full_name, { github, isArchived: archived }] as const;
-        });
-      }),
-    );
+      return repositories.map(({ full_name, archived }) => {
+        return [full_name, { github, isArchived: archived }] as const;
+      });
+    }),
+  );
 
-    return new Map(installed.flat());
-  }
+  return new Map(installed.flat());
 }
 
 function requireRole(role: Role | null, action: Action) {

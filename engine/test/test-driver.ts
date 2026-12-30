@@ -642,6 +642,10 @@ export class TestDriver {
     this.state.eventsFailure = failure;
   }
 
+  forbidOnGitHub(path: string) {
+    this.state.forbiddenPath = path;
+  }
+
   setStartBroken(isBroken: boolean) {
     this.state.isStartBroken = isBroken;
   }

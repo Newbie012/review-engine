@@ -47,6 +47,42 @@ describe("log", () => {
     ]);
   });
 
+  it.for(["/tarball/HEAD", "/review.yml/runs", "/app/installations"])(
+    "should have someone who lost the approval, also when GitHub refuses %s",
+    async (path, { driver }) => {
+      // ARRANGE
+      driver.forbidOnGitHub(path);
+      await driver.setEarlierSession(driver.createPerson({ login: "dana" }));
+
+      // ACT
+      await driver.sendRequest({ path: "/api/dashboard" });
+
+      // ASSERT
+      expect(driver.listLog()).toEqual([
+        { person: "dana", request: "GET /api/dashboard", status: 401, outcome: "refused" },
+      ]);
+    },
+  );
+
+  it("should have a visit that failed", async ({ driver }) => {
+    // ARRANGE
+    driver.forbidOnGitHub("/tarball/HEAD");
+    await driver.setEarlierSession(driver.admin);
+
+    // ACT
+    await driver.sendRequest({ path: "/api/dashboard" });
+
+    // ASSERT
+    expect(driver.listLog()).toEqual([
+      {
+        person: driver.admin.login,
+        request: "GET /api/dashboard",
+        status: 500,
+        outcome: "failed",
+      },
+    ]);
+  });
+
   it("should have who pressed the button", async ({ driver }) => {
     // ARRANGE
     const pull = driver.createPull({ labeledBy: driver.admin });
