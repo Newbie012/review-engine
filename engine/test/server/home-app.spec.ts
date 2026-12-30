@@ -17,6 +17,22 @@ describe("a second app for the home", () => {
     ]);
   });
 
+  it("should start a review in the home with polling", async ({ driver }) => {
+    // ARRANGE
+    driver.addHomeApp();
+    driver.usePolling({ minutesAgo: 1 });
+    const pull = driver.createPull();
+    await driver.addLabel({ pull, by: driver.admin });
+
+    // ACT
+    await driver.pollEvents();
+
+    // ASSERT
+    expect(driver.listRuns()).toMatchObject([
+      { trigger: "review", pull: { repository: pull.repository, number: pull.number } },
+    ]);
+  });
+
   it("should save settings in the home", async ({ driver }) => {
     // ARRANGE
     driver.addHomeApp();

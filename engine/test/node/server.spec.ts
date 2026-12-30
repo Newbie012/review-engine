@@ -83,6 +83,20 @@ describe("server on Node", () => {
     expect(performance.now() - askedAt).toBeLessThan(2500);
   });
 
+  it("should poll GitHub when the home has its own app", async ({ driver }) => {
+    // ARRANGE
+    driver.addHomeApp();
+
+    await driver.startOnNode({ without: [], events: "polling" });
+    await driver.waitForNodeOutput("GitHub was asked for /app/hook/deliveries");
+
+    // ACT
+    const code = await driver.stopOnNode();
+
+    // ASSERT
+    expect(code).toBe(0);
+  });
+
   it.for([undefined, "webhook"])("should not poll with %s", async (events, { driver }) => {
     // ARRANGE
     await driver.startOnNode({ without: [], events });
@@ -121,7 +135,8 @@ describe("server on Node", () => {
 
   it("should ask for the secrets of the home's own app when it has one", async ({ driver }) => {
     // ARRANGE
-    await driver.startOnNode({ without: [], hasHomeApp: true });
+    driver.addHomeApp();
+    await driver.startOnNode({ without: ["HOME_APP_ID", "HOME_APP_PRIVATE_KEY"] });
 
     // ACT
     const output = await driver.readNodeOutput();
