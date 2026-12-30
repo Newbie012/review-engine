@@ -40,6 +40,23 @@ describe("setup", () => {
     expect(manifest).toMatchObject({ public: isPublic });
   });
 
+  it("should ask for no more access than the app needs", async ({ driver }) => {
+    // ARRANGE
+    await driver.startSetup({ isSignedIn: true });
+
+    // ACT
+    const manifest = await driver.createAppOnGitHub({ name: app.name });
+
+    // ASSERT
+    expect(manifest).toHaveProperty("default_permissions", {
+      actions: "write",
+      contents: "write",
+      issues: "read",
+      pull_requests: "write",
+      statuses: "write",
+    });
+  });
+
   it("should write the five secrets of the server to a file", async ({ driver }) => {
     // ARRANGE
     await driver.startSetup({ isSignedIn: true });
