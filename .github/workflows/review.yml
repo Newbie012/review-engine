@@ -75,7 +75,7 @@ jobs:
       read-at: ${{ steps.start.outputs.read-at }}
       schema: ${{ steps.start.outputs.schema }}
       app-slug: ${{ steps.token.outputs.app-slug }}
-      read-token: ${{ steps.lock.outputs.read-token }}
+      keys: ${{ steps.lock.outputs.keys }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -135,13 +135,15 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ inputs.owner }}
           repository: ${{ inputs.repository }}
-      - name: Encrypt read token
+      - name: Encrypt keys
         id: lock
         if: steps.read-token.outputs.token != ''
         run: |
-          locked="$(openssl enc -aes-256-cbc -pbkdf2 -a -A -pass env:PASSWORD <<< "$TOKEN")"
-          echo "read-token=$locked" >> "$GITHUB_OUTPUT"
+          session_key="$(printf '%s#%s\n%s' "$REPOSITORY" "$PR_NUMBER" "$PRIVATE_KEY" | sha256sum | cut -d ' ' -f 1)"
+          keys="$(printf '%s %s' "$TOKEN" "$session_key" | openssl enc -aes-256-cbc -pbkdf2 -a -A -pass env:PASSWORD)"
+          echo "keys=$keys" >> "$GITHUB_OUTPUT"
         env:
+          PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
           PASSWORD: ${{ secrets.ANTHROPIC_API_KEY || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           TOKEN: ${{ steps.read-token.outputs.token }}
 
@@ -183,18 +185,21 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           bwrap --unshare-pid --ro-bind / / --proc /proc true
 
-      - name: Decrypt read token
-        id: read-token
+      - name: Decrypt keys
+        id: keys
         run: |
-          token="$(openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:PASSWORD <<< "$LOCKED")"
+          keys="$(openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:PASSWORD <<< "$KEYS")"
+          read -r token session_key <<< "$keys"
           echo "::add-mask::$token"
-          echo "token=$token" >> "$GITHUB_OUTPUT"
+          echo "::add-mask::$session_key"
+          echo "read-token=$token" >> "$GITHUB_OUTPUT"
+          echo "session-key=$session_key" >> "$GITHUB_OUTPUT"
         env:
           PASSWORD: ${{ secrets.ANTHROPIC_API_KEY || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          LOCKED: ${{ needs.start.outputs.read-token }}
+          KEYS: ${{ needs.start.outputs.keys }}
       - uses: ./engine/actions/read-pull
         with:
-          token: ${{ steps.read-token.outputs.token }}
+          token: ${{ steps.keys.outputs.read-token }}
           owner: ${{ inputs.owner }}
           repository: ${{ inputs.repository }}
           number: ${{ inputs.number }}
@@ -207,7 +212,7 @@ jobs:
         env:
           APP_SLUG: ${{ needs.start.outputs.app-slug }}
           COMMENTED_AT: ${{ inputs.commented-at }}
-          GH_TOKEN: ${{ steps.read-token.outputs.token }}
+          GH_TOKEN: ${{ steps.keys.outputs.read-token }}
       - name: Remove private data
         run: |
           rm -rf .git settings.json
@@ -224,11 +229,20 @@ jobs:
         continue-on-error: true
         uses: ./prepare/current
 
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore sessions
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.claude/projects
-          key: ${{ env.REPOSITORY }}-${{ env.PR_NUMBER }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ~/sessions.enc
+          key: &sessions-key ${{ env.REPOSITORY }}-${{ env.PR_NUMBER }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ${{ env.REPOSITORY }}-${{ env.PR_NUMBER }}-
+      - name: Decrypt sessions
+        run: |
+          [ -f ~/sessions.enc ] || exit 0
+          mkdir -p ~/.claude/projects
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:SESSION_KEY -in ~/sessions.enc |
+            tar -xz -C ~/.claude/projects || echo "The saved sessions have another key."
+        env: &session-env
+          SESSION_KEY: ${{ steps.keys.outputs.session-key }}
       - name: Find last session
         id: session
         if: inputs.earlier-tries == '0'
@@ -247,7 +261,7 @@ jobs:
         with: &claude-inputs
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ steps.read-token.outputs.token }}
+          github_token: ${{ steps.keys.outputs.read-token }}
           allowed_bots: ${{ github.actor }}
           prompt: |
             Follow engine/src/review/instructions.md for ${{ env.REPOSITORY }}#${{ env.PR_NUMBER }}.
@@ -293,6 +307,16 @@ jobs:
             outputTokens: ([.modelUsage[] | .outputTokens] | add),
             models: (.modelUsage | keys)
           } | "usage=\(tojson)"' "$EXECUTION_FILE" >> "$GITHUB_OUTPUT"
+      - name: Encrypt sessions
+        if: steps.answer.outputs.is-answered != 'true'
+        run: tar -cz -C ~/.claude/projects . | openssl enc -aes-256-cbc -pbkdf2 -pass env:SESSION_KEY -out ~/sessions.enc
+        env: *session-env
+      - name: Save sessions
+        if: steps.answer.outputs.is-answered != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/sessions.enc
+          key: *sessions-key
 
   fork:
     needs: start
