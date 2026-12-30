@@ -46,6 +46,18 @@ describe("PR of a guest", () => {
     expect(driver.listRuns()).toHaveLength(1);
   });
 
+  it("should get a review when a maintainer marks it as ready", async ({ driver }) => {
+    // ARRANGE
+    const author = driver.createGuest({ login: "gina" });
+    const pull = driver.createPull({ author, isFork: true, isDraft: true });
+
+    // ACT
+    await driver.markPullReady({ pull, by: driver.createPerson({ login: "maintainer" }) });
+
+    // ASSERT
+    expect(driver.listRuns()).toMatchObject([{ trigger: "review", startedBy: "gina" }]);
+  });
+
   it.for(cannotReview)("should get none for $name", async ({ pull }, { driver }) => {
     // ARRANGE
     const author = driver.createGuest({ login: "gina" });
@@ -132,6 +144,34 @@ describe("PR of a guest", () => {
     expect(driver.listRuns()).toEqual([]);
   });
 
+  it("should get none for a push to a PR with the label", async ({ driver }) => {
+    // ARRANGE
+    const author = driver.createGuest({ login: "gina" });
+    const pull = driver.createPull({ author, isFork: true, labeledBy: driver.admin });
+
+    // ACT
+    await driver.pushToPull({ pull, by: author });
+
+    // ASSERT
+    expect(driver.listRuns()).toEqual([]);
+  });
+
+  it.for([
+    { accounts: ["octocat"], runs: 1 },
+    { accounts: ["someone-else"], runs: 0 },
+  ])("should start $runs runs for octocat with $accounts", async (example, { driver }) => {
+    // ARRANGE
+    driver.addAccounts(example.accounts);
+    driver.createRepository({ name: "octocat/tools" });
+    const author = driver.createGuest({ login: "gina" });
+
+    // ACT
+    await openPull(driver, author, { repository: "octocat/tools" });
+
+    // ASSERT
+    expect(driver.listRuns()).toHaveLength(example.runs);
+  });
+
   it("should get none when the guest adds the label", async ({ driver }) => {
     // ARRANGE
     const author = driver.createGuest({ login: "gina" });
@@ -195,6 +235,32 @@ describe("PR of a guest", () => {
       // ASSERT
       expect(driver.listRuns()).toHaveLength(isStarted ? 1 : 0);
       expect(driver.listLog()).toMatchObject([{ outcome: isStarted ? "started" : "limited" }]);
+    },
+  );
+
+  it.for([
+    { most: 3, name: "of one PR", saved: { number: 7, minutesAgo: 61 }, isSameGuest: true },
+    { most: 3, name: "for one guest", saved: { number: 8, minutesAgo: 59 }, isSameGuest: true },
+    { most: 6, name: "for all guests", saved: { number: 8, minutesAgo: 59 }, isSameGuest: false },
+  ])(
+    "should start at most $most reviews $name at first",
+    async ({ most, saved, isSameGuest }, { driver }) => {
+      // ARRANGE
+      const author = driver.createGuest({ login: "gina" });
+      const guest = isSameGuest ? author.id : driver.createGuest({ login: "otto" }).id;
+      const reviews = Array.from({ length: most }, () => ({ repository, guest, ...saved }));
+
+      // ACT
+      driver.createGuestReviews(reviews.slice(1));
+      const pull = await openPull(driver, author, {});
+      const before = driver.listRuns().length;
+      driver.createGuestReviews(reviews);
+      await driver.pushToPull({ pull, by: author });
+
+      // ASSERT
+      expect(before).toBe(1);
+      expect(driver.listRuns()).toHaveLength(1);
+      expect(driver.listLog()).toMatchObject([{ outcome: "started" }, { outcome: "limited" }]);
     },
   );
 

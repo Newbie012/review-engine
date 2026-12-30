@@ -62,6 +62,19 @@ describe("run for a guest", () => {
     expect(outputs).toMatchObject({ mode: "review", "head-sha": "def" });
   });
 
+  it("should review a PR that is ready again after the wait", async ({ driver }) => {
+    // ARRANGE
+    const author = driver.createGuest({ login: "gina" });
+    const pull = driver.createPull({ author, isFork: true, isDraft: true });
+    driver.changePullDuringRun({ pull, change: { isDraft: false } });
+
+    // ACT
+    const { outputs } = await driver.startRun({ trigger: "review", pull, startedBy: "gina" });
+
+    // ASSERT
+    expect(outputs.mode).toBe("review");
+  });
+
   it.for(changes)("should skip a PR that $name in the meantime", async ({ change }, { driver }) => {
     // ARRANGE
     const pull = createGuestPull(driver);

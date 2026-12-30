@@ -68,12 +68,15 @@ export class PullRequest {
       `pulls/${this.number}`,
     );
 
+    const isLabeled = labels.some(({ name }) => name === appInfo.name);
+
     return {
       author: user?.type === "User" ? { login: user.login, id: user.id } : null,
+      isLabeled,
       isReady:
         state === "open" &&
         !draft &&
-        !labels.some(({ name }) => name === appInfo.name) &&
+        !isLabeled &&
         head.repo?.full_name !== this.repository.name &&
         base.ref === base.repo.default_branch,
     };

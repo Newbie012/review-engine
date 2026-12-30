@@ -89,7 +89,7 @@ function findPull(event: WebhookEvent, reviewer: string): PullRequest | null {
     isFork(event) &&
     pull.base.ref === repository.default_branch &&
     pull.user.type === "User" &&
-    pull.user.id === sender.id &&
+    (action !== "synchronize" || pull.user.id === sender.id) &&
     !pull.labels.some(({ name }) => name === reviewer);
 
   return canStart ? pull : null;
