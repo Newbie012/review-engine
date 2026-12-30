@@ -12,7 +12,7 @@ type GuestLimitsFormProps = { saved: GuestLimits };
 export function GuestLimitsForm({ saved }: GuestLimitsFormProps) {
   const id = useId();
   const [draft, setDraft] = useState<GuestLimits | null>(null);
-  const { mutate, isPending, isSuccess, error } = useSave(saveGuestLimits);
+  const { mutate, isPending, isSuccess, error, reset } = useSave(saveGuestLimits);
 
   if (draft === null) {
     return (
@@ -23,7 +23,10 @@ export function GuestLimitsForm({ saved }: GuestLimitsFormProps) {
           <button
             type="button"
             className="text-foreground underline underline-offset-3"
-            onClick={() => setDraft(saved)}
+            onClick={() => {
+              reset();
+              setDraft(saved);
+            }}
           >
             Change limits
           </button>

@@ -214,6 +214,43 @@ describe("guests on the settings page", () => {
     );
   });
 
+  it("should not call a discarded change saved", async ({ driver }) => {
+    // ARRANGE
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    await driver.pressOnPage("Change limits");
+    await driver.writeOnPage({ label: "One PR", text: "1" });
+    await driver.pressOnPage("Save limits");
+    const saved = driver.readPage();
+
+    // ACT
+    await driver.pressOnPage("Change limits");
+    await driver.writeOnPage({ label: "One PR", text: "7" });
+    await driver.pressOnPage("Discard");
+
+    // ASSERT
+    expect(saved).toContain("Saved.");
+    expect(driver.readPage()).not.toContain("Saved.");
+    expect(driver.readPage()).toContain("At most 1 review of one PR");
+  });
+
+  it("should say why the limits weren't saved, until they're discarded", async ({ driver }) => {
+    // ARRANGE
+    const message = "The dashboard didn't get an answer.";
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    await driver.pressOnPage("Change limits");
+    driver.stopServer();
+
+    // ACT
+    await driver.pressOnPage("Save limits");
+    const failed = driver.readPage();
+    await driver.pressOnPage("Discard");
+    await driver.pressOnPage("Change limits");
+
+    // ASSERT
+    expect(failed).toContain(message);
+    expect(driver.readPage()).not.toContain(message);
+  });
+
   it("should wait with other limits until they're saved", async ({ driver }) => {
     // ARRANGE
     await driver.openPage({ person: driver.admin, path: "/settings" });
