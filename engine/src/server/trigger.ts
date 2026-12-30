@@ -4,13 +4,14 @@ type Label = { name: string };
 
 type User = Person & { type: string };
 
-type PullRequest = {
+export type PullRequest = {
   number: number;
   merged: boolean;
   draft: boolean;
   user: User;
   labels: Label[];
   head: { repo: { full_name: string } | null };
+  base: { ref: string };
 };
 
 type Issue = { number: number; labels: Label[]; pull_request?: object };
@@ -18,7 +19,12 @@ type Issue = { number: number; labels: Label[]; pull_request?: object };
 export type WebhookEvent = {
   action: string;
   installation: { id: number };
-  repository: { name: string; full_name: string; owner: { login: string } };
+  repository: {
+    name: string;
+    full_name: string;
+    default_branch: string;
+    owner: { login: string };
+  };
   sender: User;
   label?: Label;
   pull_request?: PullRequest;
@@ -107,7 +113,7 @@ function findOpenedPull(event: WebhookEvent): OpenedPull | null {
   return isReady && pull?.draft === false ? { author: pull.user, isFork: isFork(event) } : null;
 }
 
-function isFork({ pull_request: pull, repository }: WebhookEvent): boolean {
+export function isFork({ pull_request: pull, repository }: WebhookEvent): boolean {
   return pull?.head.repo?.full_name !== repository.full_name;
 }
 

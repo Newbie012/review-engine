@@ -6,13 +6,20 @@ What earlier PRs taught about this code. Before a change, or a review of one, re
 
 These look like mistakes, but are on purpose:
 
-- A PR from a fork gets its first review by itself when its author is an admin or a developer, and either opted in or the repository reviews every PR. Later pushes to a fork need someone to ask.
+- A PR from a fork gets its first review by itself when its author is an admin or a developer, and either opted in or the repository reviews every PR. Later pushes to a fork need someone to ask, unless the author is a guest.
 - Nothing is learned from a merged PR from a fork.
 - When someone who can't start reviews added the label, the button gives one review, and later pushes wait for the button too.
 - A PR that the reviewer labeled itself after a tag, a click on `Review` or by itself, keeps its reviews when that person loses access later. It ends when someone takes the label off or it pauses.
 - Someone who can edit the memory of a repository sees all of it, also a rule that names a repository they can't open.
 - A repository that only the text of a memory names may be shown without its owner, also when another one has the same name.
 - With `rings`, a 3 and a 4 are both yellow.
+
+## Features and guests
+
+- A feature that isn't in `app.json` must leave no trace: no field in an answer of the API, no route, no text in the dashboard or the guide, no other log line, and no change to `settings.json`. Try it with what was saved while it was on. Only `docs/features.md` describes features.
+- The server saves a place in `guest-reviews.json` before it starts a review of a guest, and GitHub refuses the save when another one came in between. That's what keeps the limits when many PRs open at once. Without a place, nothing may start for a guest.
+- The place covers every push of the next two minutes, because the run waits that long before it reads the PR. So `QUIET_TIME` in `server/guest-reviews.ts` and `QUIET_SECONDS` in `review.yml` belong together.
+- `review/start.ts` takes a run for a guest's own when the author started it and the PR has no label. A label that a guest adds must start nothing, or it gets around the limits.
 
 ## Homes and versions
 

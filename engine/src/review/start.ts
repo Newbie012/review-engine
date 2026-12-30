@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { setTimeout } from "node:timers/promises";
+import { hasFeature } from "../settings/features.ts";
+import { isGuest } from "../settings/guests.ts";
 import { type Action, can, type Role } from "../settings/roles.ts";
 import { hasSplitApps } from "../settings/split-apps.ts";
 import { readRequiredEnv, writeOutput } from "./actions.ts";
@@ -9,7 +12,7 @@ import { toStatus } from "./progress.ts";
 import { PullRequest } from "./pull-request.ts";
 import { findRole } from "./find-role.ts";
 import { findExcess } from "./pull-size.ts";
-import { settings } from "./settings.ts";
+import { settings, settingsFile } from "./settings.ts";
 
 type Participant = { login: string; role: Role | null };
 
@@ -24,6 +27,13 @@ const repository = new GitHubRepository(readRequiredEnv("REPOSITORY"));
 const pull = new PullRequest(repository, readRequiredEnv("PR_NUMBER"));
 
 const bot = `${readRequiredEnv("APP_SLUG")}[bot]`;
+const isGuestRun = hasFeature(appInfo, "guests") && isStartedByGuest();
+const isRepeated = readRequiredEnv("GITHUB_RUN_ATTEMPT") !== "1";
+
+if (isGuestRun && !isRepeated) {
+  await setTimeout(Number(readRequiredEnv("QUIET_SECONDS")) * 1000);
+}
+
 const { title, author, openedAt, sha, isFork, isLabeled } = pull.readInfo();
 const mode = findMode();
 
@@ -63,7 +73,14 @@ function findMode(): string {
   const isCheckedByServer = trigger === "again" || trigger === "reply";
   const isAfterReview = trigger === "learn" && progress.reviews > 0;
 
-  if (!isCheckedByServer && !isAfterReview && !isLabeledByDeveloper()) {
+  if (isGuestRun) {
+    const isReviewed = progress.guestSha === sha && !isRepeated;
+
+    if (isReviewed || !pull.readGuestInfo().isReady) {
+      console.log("Skipping: this PR of a guest has nothing to review.");
+      return "skip";
+    }
+  } else if (!isCheckedByServer && !isAfterReview && !isLabeledByDeveloper()) {
     console.log("Skipping: whoever added the label can't start reviews.");
     return "skip";
   }
@@ -101,7 +118,8 @@ function findMode(): string {
 
   if (trigger === "again" || isFork) {
     const reviewLimit = progress.reviews + settings.maxReviews;
-    comment.showRunning({ ...progress, reviewLimit, unreviewedPushes: 0 });
+    const guestSha = isGuestRun ? { guestSha: sha } : {};
+    comment.showRunning({ ...progress, ...guestSha, reviewLimit, unreviewedPushes: 0 });
     return "review";
   }
 
@@ -114,6 +132,18 @@ function findMode(): string {
 
   comment.showRunning(progress);
   return "review";
+}
+
+function isStartedByGuest(): boolean {
+  const { author, isReady } = pull.readGuestInfo();
+
+  return (
+    readRequiredEnv("TRIGGER") === "review" &&
+    isReady &&
+    author !== null &&
+    author.login === readRequiredEnv("STARTED_BY") &&
+    isGuest(author, { appInfo, settings: settingsFile })
+  );
 }
 
 function isLabeledByDeveloper(): boolean {

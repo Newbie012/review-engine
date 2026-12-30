@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { RequestError } from "octokit";
 import type { AppInfo } from "../settings/app-info.ts";
+import { checkFeatures } from "../settings/features.ts";
 import { hasSplitApps } from "../settings/split-apps.ts";
 import { addReviewLabel } from "./add-review-label.ts";
 import { api } from "./api.ts";
@@ -16,6 +17,8 @@ const PEOPLE_PICTURES = "https://avatars.githubusercontent.com";
 const SAFE_METHODS = ["GET", "HEAD"];
 
 export function createServer(appInfo: AppInfo) {
+  checkFeatures(appInfo);
+
   const pictures = [appInfo.pictures, appInfo.logo]
     .filter((address) => address !== undefined)
     .map(toPictureSource);

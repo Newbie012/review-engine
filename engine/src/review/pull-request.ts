@@ -9,6 +9,9 @@ type PullRequestInfo = {
   created_at: string;
   user: { login: string; id: number; type: string } | null;
   head: { sha: string; repo: { full_name: string } | null };
+  base: { ref: string; repo: { default_branch: string } };
+  draft: boolean;
+  state: string;
   labels: { name: string }[];
 };
 
@@ -57,6 +60,22 @@ export class PullRequest {
       sha: head.sha,
       isFork: head.repo?.full_name !== this.repository.name,
       isLabeled: labels.some(({ name }) => name === appInfo.name),
+    };
+  }
+
+  readGuestInfo() {
+    const { user, head, base, draft, state, labels } = this.repository.read<PullRequestInfo>(
+      `pulls/${this.number}`,
+    );
+
+    return {
+      author: user?.type === "User" ? { login: user.login, id: user.id } : null,
+      isReady:
+        state === "open" &&
+        !draft &&
+        !labels.some(({ name }) => name === appInfo.name) &&
+        head.repo?.full_name !== this.repository.name &&
+        base.ref === base.repo.default_branch,
     };
   }
 

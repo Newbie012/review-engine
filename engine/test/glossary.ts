@@ -58,6 +58,8 @@ export interface PullTestModel extends PullNameTestModel {
   isDraft: boolean;
   isFork: boolean;
   isMerged: boolean;
+  isClosed: boolean;
+  into: string;
   openedAt: string;
   files: FileTestModel[];
 }
@@ -73,6 +75,8 @@ export function generatePullTestModel(overrides?: Partial<PullTestModel>): PullT
     isDraft: false,
     isFork: false,
     isMerged: false,
+    isClosed: false,
+    into: "main",
     openedAt: "2026-12-26T09:00:00Z",
     files: [
       {
@@ -261,6 +265,19 @@ export interface SettingsFileTestModel {
   repositories: Record<string, Partial<SettingsTestModel>>;
   approved: ApprovalTestModel[];
   optedIn: { login: string; id: number }[];
+  guests?: Partial<GuestsTestModel>;
+}
+
+export interface GuestsTestModel {
+  people: { login: string; id: number }[];
+  perPull: number;
+  perHourEach: number;
+  perHour: number;
+}
+
+export interface GuestReviewTestModel extends PullNameTestModel {
+  guest: number;
+  minutesAgo: number;
 }
 
 export interface MemoryTestModel {

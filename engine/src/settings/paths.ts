@@ -1,5 +1,6 @@
 export const APP_INFO = "app.json";
 export const SETTINGS = "settings.json";
+export const GUEST_REVIEWS = "guest-reviews.json";
 export const MEMORY = "memory";
 export const METRICS = "metrics";
 export const PREPARATION = ".github/prepare-review/action.yml";

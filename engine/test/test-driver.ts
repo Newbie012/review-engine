@@ -38,6 +38,8 @@ import {
   type ApprovalTestModel,
   type SettingsTestModel,
   type SettingsFileTestModel,
+  type GuestsTestModel,
+  type GuestReviewTestModel,
   type MemoryTestModel,
   type MetricsTestModel,
   type CommitTestModel,
@@ -101,6 +103,7 @@ type RunStart = {
   commentedAt?: string;
   startedBy?: string;
   earlierTries?: number;
+  attempt?: number;
 };
 
 type RunEnd = {
@@ -370,7 +373,7 @@ export class TestDriver {
   }
 
   async startRun(start: RunStart): Promise<StartedRun> {
-    const { trigger, pull, commentedAt, startedBy, earlierTries } = start;
+    const { trigger, pull, commentedAt, startedBy, earlierTries, attempt } = start;
     const workflow = await this.openWorkflow();
 
     return workflow.start({
@@ -380,6 +383,7 @@ export class TestDriver {
       commentedAt: commentedAt ?? "",
       startedBy: startedBy ?? "",
       earlierTries: earlierTries ?? 0,
+      attempt: attempt ?? 1,
     });
   }
 
@@ -500,6 +504,39 @@ export class TestDriver {
     const settings = this.readSettings();
     const approval = { login, id, role, repositoryRoles };
     this.writeSettings({ ...settings, approved: [...settings.approved, approval] });
+  }
+
+  turnOnGuests() {
+    this.updateAppInfo({ features: ["guests"] });
+  }
+
+  setGuests(guests: Partial<GuestsTestModel>) {
+    this.writeSettings({ ...this.readSettings(), guests });
+  }
+
+  createGuest({ login }: { login: string }): PersonTestModel {
+    const person = this.createPerson({ login });
+    const { guests = {} } = this.readSettings();
+    const people = [...(guests.people ?? []), { login, id: person.id }];
+    this.setGuests({ ...guests, people });
+    return person;
+  }
+
+  createGuestReviews(reviews: GuestReviewTestModel[]) {
+    const saved = reviews.map(({ repository, number, guest, minutesAgo }) => {
+      const at = new Date(Date.now() - minutesAgo * 60_000).toISOString();
+      return { repository, number, guest, at };
+    });
+
+    this.state.homeFiles.set("guest-reviews.json", JSON.stringify(saved));
+  }
+
+  changePullDuringRun({ pull, change }: { pull: PullTestModel; change: Partial<PullTestModel> }) {
+    this.state.changeAfterRead = () => Object.assign(pull, change);
+  }
+
+  readHomeFile(path: string): string | undefined {
+    return this.state.homeFiles.get(path);
   }
 
   createOptIn({ login, id }: PersonTestModel) {

@@ -33,6 +33,7 @@ export type StartedRun = {
   commentedAt: string;
   startedBy: string;
   earlierTries: number;
+  attempt: number;
   homeFiles: Map<string, string>;
   outputs: Outputs;
   isStarted: boolean;
@@ -45,6 +46,7 @@ type RunStart = {
   commentedAt: string;
   startedBy: string;
   earlierTries: number;
+  attempt: number;
 };
 
 type RunEnd = {
@@ -97,7 +99,7 @@ export class WorkflowRunner {
     const { isDone, outputs } = await this.runStep({
       run,
       script: "engine/src/review/start.ts",
-      env: { TRIGGER: run.trigger },
+      env: { TRIGGER: run.trigger, STARTED_BY: run.startedBy, QUIET_SECONDS: "0" },
     });
 
     return { ...run, homeFiles, outputs, isStarted: isDone };
@@ -271,7 +273,7 @@ export class WorkflowRunner {
         GITHUB_OUTPUT: outputFile,
         GITHUB_REPOSITORY: app.repository,
         GITHUB_RUN_ID: String(run.id),
-        GITHUB_RUN_ATTEMPT: "1",
+        GITHUB_RUN_ATTEMPT: String(run.attempt),
         GITHUB_SHA: HOME_COMMIT,
         REPOSITORY: run.pull.repository,
         PR_NUMBER: String(run.pull.number),

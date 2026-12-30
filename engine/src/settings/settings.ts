@@ -1,3 +1,4 @@
+import type { Guests } from "./guests.ts";
 import type { RepositoryRole, Role } from "./roles.ts";
 
 export type Settings = {
@@ -22,6 +23,7 @@ export type SettingsFile = {
   repositories: Record<string, Partial<Settings>>;
   approved?: Approval[] | undefined;
   optedIn?: Person[] | undefined;
+  guests?: Partial<Guests> | undefined;
 };
 
 export const LIMITS = {
