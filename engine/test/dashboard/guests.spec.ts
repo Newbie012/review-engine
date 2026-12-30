@@ -32,6 +32,43 @@ describe("guests on the settings page", () => {
     expect(driver.readPage()).toContain("nobody isn't a person on GitHub.");
   });
 
+  it("should wait with other changes until a guest is saved", async ({ driver }) => {
+    // ARRANGE
+    driver.turnOnGuests();
+    driver.createGuest({ login: "gina" });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.writeOnPage({ label: "Add a guest", text: "otto" });
+    await driver.pressOnPage("Add guest");
+
+    // ASSERT
+    expect(driver.listPageLocks()).toEqual(["Add a guest", "Add guest", "Remove the guest gina"]);
+  });
+
+  it("should wait with other limits until they're saved", async ({ driver }) => {
+    // ARRANGE
+    driver.turnOnGuests();
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+    driver.blockServer();
+
+    // ACT
+    await driver.writeOnPage({ label: "Reviews of one PR", text: "2" });
+    await driver.pressOnPage("Save limits");
+
+    // ASSERT
+    const locked = driver.listPageFields().filter(({ isLocked }) => isLocked);
+
+    expect(locked.map(({ label }) => label)).toEqual([
+      "Reviews of one PR",
+      "Reviews in an hour, for one guest",
+      "Reviews in an hour, for all guests",
+    ]);
+
+    expect(driver.listPageLocks()).toEqual(["Add guest", "Save limits"]);
+  });
+
   it("should save the limits", async ({ driver }) => {
     // ARRANGE
     driver.turnOnGuests();

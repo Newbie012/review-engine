@@ -148,7 +148,7 @@ export class Browser {
   }
 
   listLocks(): string[] {
-    return ["combobox", "switch", "button"]
+    return ["textbox", "combobox", "switch", "button"]
       .flatMap((role) => screen.queryAllByRole(role))
       .filter((element) => element.matches(":disabled, [aria-disabled=true], [readonly]"))
       .map((element) => element.ariaLabel ?? toText(element));

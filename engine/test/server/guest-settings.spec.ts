@@ -26,6 +26,18 @@ describe("guests in the settings", () => {
     ]);
   });
 
+  it("should have a guest once, also when added again", async ({ driver }) => {
+    // ARRANGE
+    const { login, id } = driver.createGuest({ login: "gina" });
+
+    // ACT
+    await driver.addGuest({ login });
+    const { settings } = await driver.readDashboard();
+
+    // ASSERT
+    expect(settings.guests?.people).toEqual([{ login, id }]);
+  });
+
   it("should remove a guest", async ({ driver }) => {
     // ARRANGE
     const gina = driver.createGuest({ login: "gina" });
@@ -72,12 +84,12 @@ describe("guests in the settings", () => {
     const guest = driver.createGuest({ login: "gina" });
 
     // ACT
-    const refused = await driver.addGuest(person);
+    const refused = await Promise.all([driver.addGuest(person), driver.addGuest(driver.admin)]);
     await driver.approvePerson(guest);
     const { settings } = await driver.readDashboard();
 
     // ASSERT
-    expect(refused.status).toBe(400);
+    expect(refused.map(({ status }) => status)).toEqual([400, 400]);
     expect(settings.guests?.people).toEqual([]);
   });
 
