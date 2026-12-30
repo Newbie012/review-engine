@@ -52,6 +52,25 @@ describe("guests in the settings", () => {
     expect(settings.guests?.people).toEqual([{ login, id, lastDay: "2099-01-31" }]);
   });
 
+  it("should have a guest once when admins add them at the same time", async ({ driver }) => {
+    // ARRANGE
+    const { login, id } = driver.createPerson({ login: "gina" });
+    const pauses = Array.from({ length: 20 }, (_, index) => index);
+
+    // ACT
+    await Promise.all(
+      pauses.map(async (pause) => {
+        await new Promise((resolve) => setTimeout(resolve, pause));
+        await driver.addGuest({ login });
+      }),
+    );
+
+    const { settings } = await driver.readDashboard();
+
+    // ASSERT
+    expect(settings.guests?.people).toEqual([{ login, id }]);
+  });
+
   it("should change the last day and the limit of one guest", async ({ driver }) => {
     // ARRANGE
     const gina = driver.createGuest({ login: "gina", lastDay: "2026-01-31" });
