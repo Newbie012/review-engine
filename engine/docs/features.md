@@ -12,7 +12,7 @@ Restart or deploy the server after a change. It doesn't start with a name that i
 
 Reviews by themselves for people from outside whom you choose. They don't get an approval or a role, and don't have to set anything up.
 
-- **Who:** admins add them by their GitHub username. Someone with an approval can't be a guest too.
+- **Who:** admins add them by their GitHub username. The dashboard suggests people with an open PR from a fork, and then those with commits in the repositories. Someone with an approval can't be a guest too.
 - **How long:** until the last day an admin chose, with that day included (in UTC). It's 90 days from now for a new guest, and can also have no end. After it, nothing starts for them anymore. They stay in the list, so you can choose a new last day.
 - **What gets a review:** their own PRs from a fork into the default branch, when one opens, stops being a draft (also when a maintainer does that), or gets a push by them. It starts about two minutes later, so several pushes in a row get one review.
 - **What they can't do:** start a review in another way, talk to the reviewer, open the dashboard, or teach it anything. You can still ask for a review of their PR yourself, and that doesn't count for the limits.

@@ -22,6 +22,7 @@ export interface RepositoryTestModel {
   isArchived: boolean;
   access: Map<PersonTestModel["id"], AccessTestModel>;
   files: Record<string, string>;
+  commits: { person: PersonTestModel; count: number }[];
 }
 
 export function generateRepositoryTestModel(
@@ -33,6 +34,7 @@ export function generateRepositoryTestModel(
     isArchived: false,
     access: new Map(),
     files: {},
+    commits: [],
     ...overrides,
   };
 }

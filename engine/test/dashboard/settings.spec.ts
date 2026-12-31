@@ -175,6 +175,22 @@ describe("settings", () => {
     expect(driver.listOptIns()).toContainEqual({ login: "dkatz", id: dana.id });
   });
 
+  it("should list the people to add by their username", async ({ driver }) => {
+    // ARRANGE
+    for (const login of ["sam", "dana", "noam"]) {
+      const person = driver.createPerson({ login });
+      driver.setAccess({ person, repository: "acme/shop", access: "read" });
+    }
+
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.pressOnPage("Add a person");
+
+    // ASSERT
+    expect(driver.listPageOptions()).toEqual(["dana", "noam", "sam"]);
+  });
+
   it("should only add someone with Enter after the arrow keys chose them", async ({ driver }) => {
     // ARRANGE
     const people = ["sam", "samuel"].map((login) => driver.createPerson({ login }));

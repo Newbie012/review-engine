@@ -10,7 +10,7 @@ export function searchCandidates(candidates: Suggestion[], text: string): Sugges
   return candidates
     .map((candidate) => ({ candidate, rank: rankCandidate(candidate, wanted) }))
     .filter(({ rank }) => rank >= 0)
-    .toSorted((a, b) => a.rank - b.rank || a.candidate.login.localeCompare(b.candidate.login))
+    .toSorted((a, b) => a.rank - b.rank)
     .slice(0, SHOWN)
     .map(({ candidate }) => candidate);
 }

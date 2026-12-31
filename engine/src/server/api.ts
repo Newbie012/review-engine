@@ -95,6 +95,7 @@ export const api = new Hono<AppEnv>()
   .use("/guests/*", async (c, next) => {
     return hasFeature(c.get("appInfo"), "guests") ? next() : c.notFound();
   })
+  .get("/guests/candidates", async (c) => c.json(await c.get("insider").listGuestCandidates()))
   .post("/guests/people", checkGuest, async (c) => {
     const { person, home, github } = openShared(c, "approve people");
     const { login, lastDay } = c.req.valid("json");

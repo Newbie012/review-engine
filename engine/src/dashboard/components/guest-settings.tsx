@@ -1,5 +1,6 @@
 import { TrashIcon } from "@phosphor-icons/react";
 import { cn } from "cn";
+import type { GuestCandidate } from "../../server/dashboard-data.ts";
 import { type Guest, type Guests, isOver } from "../../settings/guests.ts";
 import { AddPerson } from "@/components/add-person";
 import { GuestLimitsForm } from "@/components/guest-limits";
@@ -11,7 +12,7 @@ import { Spinner } from "@/components/spinner";
 import { Button } from "@/components/ui/button";
 import { addGuest, removeGuest, saveGuest } from "@/lib/api";
 import type { Suggestion } from "@/lib/candidates";
-import { useDashboard, useSave } from "@/lib/dashboard";
+import { useDashboard, useGuestCandidatesQuery, useSave } from "@/lib/dashboard";
 import { formatCount } from "@/lib/format";
 
 const FIRST_STAY = 90;
@@ -24,7 +25,8 @@ type Change = { save: () => Promise<unknown> } & (
 
 export function GuestSettings({ guests }: GuestSettingsProps) {
   const { people, ...limits } = guests;
-  const suggestions = useSuggestions(people);
+  const { data: candidates = [], isLoading } = useGuestCandidatesQuery();
+  const suggestions = useSuggestions(people, candidates);
   const { mutate, isPending, variables, error } = useSave(({ save }: Change) => save());
   const change = isPending ? variables : undefined;
 
@@ -39,7 +41,7 @@ export function GuestSettings({ guests }: GuestSettingsProps) {
         placeholder="Add a person by GitHub username"
         candidates={suggestions}
         isLocked={isPending}
-        wait={change?.part === "addition" ? "Saving…" : null}
+        wait={change?.part === "addition" ? "Saving…" : isLoading ? "Loading…" : null}
         onAdd={(login, options) => {
           const save = () => addGuest({ login, lastDay: findDay(FIRST_STAY) });
           mutate({ part: "addition", save }, options);
@@ -103,15 +105,18 @@ export function GuestSettings({ guests }: GuestSettingsProps) {
   );
 }
 
-function useSuggestions(guests: Guest[]): Suggestion[] {
+function useSuggestions(guests: Guest[], candidates: GuestCandidate[]): Suggestion[] {
   const { openPulls, admins, settings } = useDashboard();
-  const known = [...guests, ...(settings.approved ?? [])].map(({ login }) => login);
+  const approved = [...guests, ...(settings.approved ?? [])].map(({ login }) => login);
+  const known = [...approved, ...admins];
   const authors = openPulls.filter(({ isFork }) => isFork).map(({ author }) => author);
 
-  return [...new Set(authors)]
-    .filter((login) => ![...known, ...admins].includes(login) && !login.endsWith("[bot]"))
+  return [...new Set([...authors, ...candidates.map(({ login }) => login)])]
+    .filter((login) => !known.includes(login) && !login.endsWith("[bot]"))
     .map((login) => {
-      const count = authors.filter((author) => author === login).length;
-      return { login, name: null, note: formatCount(count, "open PR") };
+      const { id, commits = 0 } = candidates.find((person) => person.login === login) ?? {};
+      const pulls = authors.filter((author) => author === login).length;
+      const note = pulls > 0 ? formatCount(pulls, "open PR") : formatCount(commits, "commit");
+      return { login, ...(id !== undefined && { id }), name: null, note };
     });
 }
