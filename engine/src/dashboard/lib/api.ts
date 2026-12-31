@@ -54,6 +54,11 @@ export function approvePerson(login: string) {
   return api.approvals.$post({ json: { login } });
 }
 
+export async function readGuestCandidates() {
+  const response = await api.guests.candidates.$get();
+  return response.json();
+}
+
 export function addGuest(json: { login: string; lastDay: string }) {
   return api.guests.people.$post({ json });
 }

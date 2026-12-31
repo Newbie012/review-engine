@@ -5,11 +5,19 @@ import { isAdmin, isAllowedIn, isOptedIn, listAdmins } from "../settings/people.
 import { type Action, can, type Role } from "../settings/roles.ts";
 import type { Person, SettingsFile } from "../settings/settings.ts";
 import { openAccounts } from "./accounts.ts";
-import type { ActiveRun, Candidate, DashboardData, HomeData, OpenPull } from "./dashboard-data.ts";
+import type {
+  ActiveRun,
+  Candidate,
+  DashboardData,
+  GuestCandidate,
+  HomeData,
+  OpenPull,
+} from "./dashboard-data.ts";
 import { filterData } from "./filter-data.ts";
 import { findRole } from "./find-role.ts";
 import { HomeRepository } from "./home-repository.ts";
 import { findCandidates } from "./find-candidates.ts";
+import { findGuestCandidates } from "./find-guest-candidates.ts";
 import type { Apps } from "./open-app.ts";
 
 export type Visit = Apps & { appInfo: AppInfo; person: Person };
@@ -119,6 +127,24 @@ export class Insider {
     );
 
     return [...new Map(people.flat().map((person) => [person.id, person])).values()];
+  }
+
+  async listGuestCandidates(): Promise<GuestCandidate[]> {
+    requireRole(this.isAdmin ? "admin" : null, "approve people");
+    const installed = [...(await mapInstalled(this))].filter(([, { isArchived }]) => !isArchived);
+
+    const people = await Promise.all(
+      installed.map(([repository, { github }]) => findGuestCandidates(github, repository)),
+    );
+
+    const candidates = new Map<number, GuestCandidate>();
+
+    for (const person of people.flat()) {
+      const commits = person.commits + (candidates.get(person.id)?.commits ?? 0);
+      candidates.set(person.id, { ...person, commits });
+    }
+
+    return [...candidates.values()].sort((one, other) => other.commits - one.commits);
   }
 
   private async findInstalled(installed: Map<string, Installed>): Promise<InstalledData> {

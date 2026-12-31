@@ -129,6 +129,34 @@ describe("guests in the settings", () => {
     expect(status).toBe(400);
   });
 
+  it("should suggest people with commits, but not bots", async ({ driver }) => {
+    // ARRANGE
+    const gina = driver.createPerson({ login: "gina" });
+    const otto = driver.createPerson({ login: "otto" });
+    driver.createRepository({ name: "acme/old", isArchived: true });
+    driver.addCommits({ person: otto, count: 4 });
+    driver.addCommits({ person: gina, count: 3 });
+    driver.addCommits({ person: gina, repository: "acme/api", count: 2 });
+    driver.addCommits({
+      person: driver.createPerson({ login: "sam" }),
+      repository: "acme/old",
+      count: 9,
+    });
+    driver.addCommits({
+      person: driver.createPerson({ login: "renovate[bot]", kind: "Bot" }),
+      count: 9,
+    });
+
+    // ACT
+    const response = await driver.readGuestCandidates();
+
+    // ASSERT
+    expect(await response.json()).toEqual([
+      { login: "gina", id: gina.id, commits: 5 },
+      { login: "otto", id: otto.id, commits: 4 },
+    ]);
+  });
+
   it("should remove a guest", async ({ driver }) => {
     // ARRANGE
     const gina = driver.createGuest({ login: "gina" });
@@ -203,11 +231,12 @@ describe("guests in the settings", () => {
       driver.changeGuest(guest, {}),
       driver.removeGuest(guest),
       driver.saveGuestLimits(limits),
+      driver.readGuestCandidates(),
     ]);
 
     // ASSERT
     expect(settings).not.toHaveProperty("guests");
-    expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403]);
+    expect(answers.map(({ status }) => status)).toEqual([403, 403, 403, 403, 403]);
   });
 });
 
@@ -234,6 +263,7 @@ describe("settings without guests in app.json", () => {
       driver.changeGuest(guest, {}),
       driver.removeGuest(guest),
       driver.saveGuestLimits({}),
+      driver.readGuestCandidates(),
     ]);
 
     const texts = await Promise.all(
@@ -241,7 +271,7 @@ describe("settings without guests in app.json", () => {
     );
 
     // ASSERT
-    expect(texts).toEqual([nothing, nothing, nothing, nothing, nothing]);
+    expect(texts).toEqual(Array(6).fill(nothing));
     expect(driver.listCommits()).toEqual([]);
   });
 

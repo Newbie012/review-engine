@@ -6,6 +6,8 @@ export type Memory = { text: string; sha: string };
 
 export type Candidate = Person & { name: string | null };
 
+export type GuestCandidate = Person & { commits: number };
+
 export type ActiveRun = {
   trigger: string;
   repository: string;

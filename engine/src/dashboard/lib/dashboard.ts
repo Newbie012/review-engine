@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { DashboardData } from "../../server/dashboard-data.ts";
-import { readApp, readCandidates, readDashboard, readPreparation, SignedOutError } from "@/lib/api";
+import {
+  readApp,
+  readCandidates,
+  readDashboard,
+  readGuestCandidates,
+  readPreparation,
+  SignedOutError,
+} from "@/lib/api";
 import { shortenName } from "@/lib/format";
 import { clearLastDashboard, readLastDashboard, saveLastDashboard } from "@/lib/last-dashboard";
 
@@ -75,6 +82,14 @@ export function usePreparationQuery(repository: string) {
 
 export function useCandidatesQuery() {
   return useQuery({ queryKey: ["candidates"], queryFn: readCandidates, staleTime: OTHERWISE });
+}
+
+export function useGuestCandidatesQuery() {
+  return useQuery({
+    queryKey: ["guest candidates"],
+    queryFn: readGuestCandidates,
+    staleTime: OTHERWISE,
+  });
 }
 
 export function useApp() {

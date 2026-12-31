@@ -46,6 +46,28 @@ describe("guests on the settings page", () => {
     expect(driver.listPageOptions()).toEqual([expect.stringMatching(/^gina ?2 open PRs$/)]);
   });
 
+  it("should suggest people who contributed before, after those with open PRs", async ({
+    driver,
+  }) => {
+    // ARRANGE
+    const gina = driver.createPerson({ login: "gina" });
+    driver.addCommits({ person: driver.createPerson({ login: "sam" }), count: 7 });
+    driver.addCommits({ person: driver.createGuest({ login: "otto" }), count: 5 });
+    driver.addCommits({ person: driver.admin, count: 9 });
+    driver.addCommits({ person: gina, count: 1 });
+    driver.createPull({ number: 1, author: gina, isFork: true });
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ACT
+    await driver.pressOnPage("Add a guest");
+
+    // ASSERT
+    expect(driver.listPageOptions()).toEqual([
+      expect.stringMatching(/^gina ?1 open PR$/),
+      expect.stringMatching(/^sam ?7 commits$/),
+    ]);
+  });
+
   it("should change the last day and the limit", async ({ driver }) => {
     // ARRANGE
     const { id } = driver.createGuest({ login: "gina", lastDay: "2026-01-31" });

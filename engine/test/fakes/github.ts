@@ -343,6 +343,21 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
       : c.json({ data: { repository: await files.readTrees(query) } });
   });
 
+  github.get(`${REPOSITORY}/contributors`, (c) => {
+    const repository = state.repositories.find(({ name }) => name === toName(c));
+
+    if (repository === undefined || repository.commits.length === 0) {
+      return c.body(null, 204);
+    }
+
+    return c.json(
+      repository.commits.map(({ person, count }) => ({
+        ...toUser(person),
+        contributions: count,
+      })),
+    );
+  });
+
   github.get(`${REPOSITORY}/contents/:path{.+}`, async (c) => {
     const path = c.req.param("path");
 

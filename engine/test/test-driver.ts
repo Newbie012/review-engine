@@ -81,6 +81,8 @@ type Fixtures = { driver: TestDriver };
 
 type AccessChange = { person: PersonTestModel; repository: string; access: AccessTestModel };
 
+type Commits = { person: PersonTestModel; repository?: string; count: number };
+
 type Rename = { person: PersonTestModel; login: string };
 
 type OnePull = { pull: PullNameTestModel };
@@ -256,6 +258,10 @@ export class TestDriver {
 
   setAccess({ person, repository, access }: AccessChange) {
     this.getRepository(repository).access.set(person.id, access);
+  }
+
+  addCommits({ person, repository = "acme/shop", count }: Commits) {
+    this.getRepository(repository).commits.push({ person, count });
   }
 
   createPull(overrides?: Partial<PullTestModel>): PullTestModel {
@@ -726,6 +732,10 @@ export class TestDriver {
 
   blockServer() {
     this.blockedPath = "/";
+  }
+
+  readGuestCandidates(): Promise<Response> {
+    return this.sendRequest({ path: "/api/guests/candidates" });
   }
 
   blockDashboard() {
