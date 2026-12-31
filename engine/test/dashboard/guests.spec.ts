@@ -46,16 +46,17 @@ describe("guests on the settings page", () => {
     expect(driver.listPageOptions()).toEqual([expect.stringMatching(/^gina ?2 open PRs$/)]);
   });
 
-  it("should suggest people who contributed before, after those with open PRs", async ({
+  it("should suggest people with open PRs first, then those with the most commits", async ({
     driver,
   }) => {
     // ARRANGE
-    const gina = driver.createPerson({ login: "gina" });
+    const zoe = driver.createPerson({ login: "zoe" });
+    driver.addCommits({ person: driver.createPerson({ login: "amy" }), count: 1 });
+    driver.addCommits({ person: zoe, count: 3 });
     driver.addCommits({ person: driver.createPerson({ login: "sam" }), count: 7 });
     driver.addCommits({ person: driver.createGuest({ login: "otto" }), count: 5 });
     driver.addCommits({ person: driver.admin, count: 9 });
-    driver.addCommits({ person: gina, count: 1 });
-    driver.createPull({ number: 1, author: gina, isFork: true });
+    driver.createPull({ number: 1, author: zoe, isFork: true });
     await driver.openPage({ person: driver.admin, path: "/settings" });
 
     // ACT
@@ -63,9 +64,21 @@ describe("guests on the settings page", () => {
 
     // ASSERT
     expect(driver.listPageOptions()).toEqual([
-      expect.stringMatching(/^gina ?1 open PR$/),
+      expect.stringMatching(/^zoe ?1 open PR$/),
       expect.stringMatching(/^sam ?7 commits$/),
+      expect.stringMatching(/^amy ?1 commit$/),
     ]);
+  });
+
+  it("should say that it's loading the people to suggest", async ({ driver }) => {
+    // ARRANGE
+    driver.blockGuestCandidates();
+
+    // ACT
+    await driver.openPage({ person: driver.admin, path: "/settings" });
+
+    // ASSERT
+    expect(driver.listPageStatuses()).toContain("Loading…");
   });
 
   it("should change the last day and the limit", async ({ driver }) => {

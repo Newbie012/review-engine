@@ -73,9 +73,11 @@ export function PeopleRoles({ repository }: PeopleRolesProps) {
         <AddPerson
           label="Add a person"
           placeholder="Add a person by name or GitHub username"
-          candidates={candidates.filter(({ id, login }) => {
-            return !fixedAdmins.includes(login) && !approved.some((person) => person.id === id);
-          })}
+          candidates={candidates
+            .filter(({ id, login }) => {
+              return !fixedAdmins.includes(login) && !approved.some((person) => person.id === id);
+            })
+            .toSorted((one, other) => one.login.localeCompare(other.login))}
           isLocked={isPending}
           wait={change?.part === "approval" ? "Saving…" : isLoading ? "Loading…" : null}
           onAdd={(login, options) => {

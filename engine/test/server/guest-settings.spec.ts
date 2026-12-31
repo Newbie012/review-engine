@@ -157,6 +157,19 @@ describe("guests in the settings", () => {
     ]);
   });
 
+  it("should suggest the first 100 of a repository", async ({ driver }) => {
+    // ARRANGE
+    for (let count = 101; count > 0; count -= 1) {
+      driver.addCommits({ person: driver.createPerson({ login: `person-${count}` }), count });
+    }
+
+    // ACT
+    const response = await driver.readGuestCandidates();
+
+    // ASSERT
+    expect(await response.json()).toHaveLength(100);
+  });
+
   it("should remove a guest", async ({ driver }) => {
     // ARRANGE
     const gina = driver.createGuest({ login: "gina" });

@@ -742,6 +742,10 @@ export class TestDriver {
     this.blockedPath = "/api/dashboard";
   }
 
+  blockGuestCandidates() {
+    this.blockedPath = "/api/guests/candidates";
+  }
+
   blockCandidates() {
     this.blockedPath = "/api/candidates";
   }

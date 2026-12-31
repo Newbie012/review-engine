@@ -351,10 +351,12 @@ function addHomeRoutes(github: Hono, state: GitHubState) {
     }
 
     return c.json(
-      repository.commits.map(({ person, count }) => ({
-        ...toUser(person),
-        contributions: count,
-      })),
+      repository.commits
+        .slice(0, Number(c.req.query("per_page") ?? 30))
+        .map(({ person, count }) => ({
+          ...toUser(person),
+          contributions: count,
+        })),
     );
   });
 
